@@ -1037,6 +1037,7 @@ int sim_menu(char *acf, char *scn, int *hour)
             dlg = 1; ld = 1; lsel = ltop = 0; sv_len = 0; sv_name[0] = 0; emsg = "";
             dirty = 1;
         }
+        if (dlg) continue;                          /* se acaba de abrir guardar/cargar: dibujarlo ya (si no, el menu gasta el dirty y la pantalla no aparece hasta la siguiente tecla) */
         if (hit(KEY_ENTER)) done = 1;
         if (hit(KEY_ESC)) { world_close(&mw); return 0; }
         if (sel != o_sel || *hour != o_hour || esc != o_esc || apt != o_apt || mode != o_mode || rwy != o_rwy || pt != o_pt) dirty = 1;

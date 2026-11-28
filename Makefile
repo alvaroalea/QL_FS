@@ -101,4 +101,22 @@ prof:
 clean:
 	rm -f src/*.o build/afs build/afs.img build/afs.win build/boot_flp1 build/boot_win1
 
-.PHONY: all clean img win disk prof
+# ---------------------------------------------------------------- distribucion ----
+#   make dist -> build/release/afs_{es,en}.img, afs_{es,en}.win y afs_{es,en}.win.zip
+# Compila cada idioma con un make recursivo (el cambio de QLANG recompila sim.c) y copia las imagenes con su nombre final
+RELEASE = build/release
+LANGS   = es en
+dist:
+	@mkdir -p $(RELEASE)
+	for l in $(LANGS); do \
+	  rm -f build/afs.img build/afs.win; \
+	  $(MAKE) QLANG=$$l img win || exit 1; \
+	  cp build/afs.img $(RELEASE)/afs_$$l.img; \
+	  cp build/afs.win $(RELEASE)/afs_$$l.win; \
+	  rm -f $(RELEASE)/afs_$$l.win.zip; \
+	  (cd $(RELEASE) && zip -q -9 afs_$$l.win.zip afs_$$l.win); \
+	done
+	$(MAKE) QLANG= build/afs   # deja el ejecutable en espanol (el idioma por omision)
+	@ls -l $(RELEASE)
+
+.PHONY: all clean img win disk prof dist
