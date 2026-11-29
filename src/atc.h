@@ -15,7 +15,9 @@ typedef struct {
     int  rwy;                /* pista asignada */
     char text[ATC_TEXT];     /* mensaje actual (teletipo) */
     int  pos, len, hold;     /* desplazamiento del teletipo */
+    const Airport *rwy_apt;  /* aeropuerto al que pertenece 'rwy' (la pista en uso solo cambia con histeresis) */
     char letter;             /* letra ATIS */
+    int  w_deg, w_kt, w_rwy, w_slot;   /* ultimo viento, pista y bloque de 10 min que anuncio el ATIS (letra nueva si cambian) */
     int  new_msg;            /* para el pitido */
 } Atc;
 

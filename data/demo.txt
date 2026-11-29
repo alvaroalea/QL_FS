@@ -4,6 +4,7 @@
 ; coordenadas en metros: x = este, y = norte. Rumbos en grados.
 ; =====================================================================
 NOMBRE "VALLE DEL QL"
+VIENTO 0 6 5 50  330 15 8 30   ; del norte: suelo 6 kt, 5 km 15 kt
 TESELA 14
 ELEV 200
 

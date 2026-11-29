@@ -102,6 +102,12 @@ typedef struct {
 #define TILE_CACHE 49      /* 7x7 teselas: visibilidad de hasta ~48 km; es el minimo de la cache y el maximo de teselas de una vista */
 #define CACHE_RESERVE_KB 96L   /* RAM libre que se deja sin usar al dimensionar la cache (QDOS, pila, avisos): con 640 KB no queda nada que repartir */
 
+/* viento medio de un nivel (suelo o 5 km), del escenario: de donde sopla (grados), fuerza (nudos) y cuanto oscilan (nudos, grados) */
+typedef struct {
+    u16 dir;
+    u8  kt, osc_kt, osc_dir;
+} WindLvl;
+
 typedef struct {
     FILE *fp;
     char  name[33];
@@ -111,6 +117,9 @@ typedef struct {
     int   nnav, napt;
     s16   elev;
     int   vis_km;          /* visibilidad propuesta por el escenario (0 = por defecto) */
+    WindLvl wl[2];         /* viento medio del suelo y de 5 km (sin datos en el escenario: 6 nudos del norte, sin oscilacion) */
+    u32   wind_seed;       /* semilla de viento de la partida (la pone sim.c) */
+    u32   wind_clock;      /* hora del simulador (s del dia), para el viento de los aeropuertos (la pone sim.c) */
     u32  *tdir_off;
     u16  *tdir_size;
     s16  *tdir_elev;

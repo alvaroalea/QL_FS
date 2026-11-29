@@ -43,6 +43,7 @@ typedef struct {
     u32 tick_phys, nsteps;
     u32 clock;            /* segundos desde medianoche */
     int clock_sub;
+    s32 wslot, wx, wy;                   /* viento del avion: bloque de 10 min y posicion (m) de la ultima revision */
     int part, paused, quit;
     u8 keys[64], prev[64];
     char status[84];

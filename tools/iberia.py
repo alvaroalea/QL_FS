@@ -98,29 +98,29 @@ def par(hdg, off):
 
 
 AEROPUERTOS = [
-    ("LEMD", "MADRID BARAJAS", 40.472, -3.561, 118.67, 118.15, ("MAD", 116.40),
+    ("LEMD", "MADRID BARAJAS", 40.472, -3.561, 118.70, 118.15, ("MAD", 116.40),
      [("32L", 324, 4100, 60, 109.90, 0, 0), ("32R", 324, 3500, 60, 111.90) + par(324, 1800),
       ("18R", 181, 3500, 60, None, -2600, 1400)]),
     ("LEBL", "BARCELONA EL PRAT", 41.297, 2.078, 118.65, 118.10, ("BCN", 116.70),
      [("25R", 247, 3350, 60, 110.30, 0, 0), ("25L", 247, 2800, 60, 108.30) + par(247, -1500),
       ("20", 200, 2500, 45, None, 1200, 1300)]),
-    ("LEPA", "PALMA DE MALLORCA", 39.552, 2.739, 119.42, 118.30, ("PMI", 112.20),
+    ("LEPA", "PALMA DE MALLORCA", 39.552, 2.739, 119.40, 118.30, ("PMI", 112.20),
      [("24L", 238, 3270, 45, 109.70, 0, 0), ("24R", 238, 3000, 45, 108.10) + par(238, 1100)]),
     ("LEIB", "IBIZA", 38.873, 1.373, 127.05, 118.80, ("IBZ", 112.40),
      [("24", 239, 2800, 45, 110.90, 0, 0)]),
     ("LEVC", "VALENCIA", 39.489, -0.482, 125.40, 118.50, ("VLC", 114.60),
      [("12", 124, 3200, 45, 110.50, 0, 0)]),
-    ("LEMG", "MALAGA", 36.675, -4.499, 118.37, 118.45, ("MGA", 112.10),
+    ("LEMG", "MALAGA", 36.675, -4.499, 118.35, 118.45, ("MGA", 112.10),
      [("13L", 128, 3200, 45, 109.50, 0, 0), ("13R", 128, 2800, 45, 111.50) + par(128, 1200)]),
-    ("LEZL", "SEVILLA", 37.418, -5.893, 127.27, 118.10, ("SVL", 112.90),
+    ("LEZL", "SEVILLA", 37.418, -5.893, 127.25, 118.10, ("SVL", 112.90),
      [("27", 267, 3360, 45, 109.10, 0, 0)]),
-    ("LEST", "SANTIAGO", 42.896, -8.415, 120.62, 118.75, ("STG", 116.10),
+    ("LEST", "SANTIAGO", 42.896, -8.415, 120.60, 118.75, ("STG", 116.10),
      [("17", 172, 3200, 45, 110.70, 0, 0)]),
-    ("LEAS", "ASTURIAS", 43.564, -6.035, 118.97, 118.15, ("AST", 112.60),
+    ("LEAS", "ASTURIAS", 43.564, -6.035, 118.95, 118.15, ("AST", 112.60),
      [("29", 285, 2200, 45, 109.30, 0, 0)]),
     ("LPPT", "LISBOA", 38.781, -9.136, 124.15, 118.10, ("LIS", 114.80),
      [("03", 28, 3800, 45, 110.10, 0, 0)]),
-    ("GCTS", "TENERIFE SUR", 28.044, -16.572, 118.37, 119.00, ("TFS", 116.60),
+    ("GCTS", "TENERIFE SUR", 28.044, -16.572, 118.40, 119.00, ("TFS", 116.60),
      [("07", 75, 3200, 45, 108.90, 0, 0)]),
     ("GCFV", "FUERTEVENTURA", 28.453, -13.864, 120.05, 118.25, ("FTV", 114.10),
      [("01", 8, 3400, 45, 108.70, 0, 0)]),
@@ -273,7 +273,8 @@ def build():
     random.seed(1)
     lines = ["; Peninsula Iberica para AFS - generado por tools/iberia.py (escala %.2f)" % S,
              "; Datos aproximados de memoria: NO usar para navegacion real.",
-             'NOMBRE "IBERIA"', "TESELA 14", "ELEV 0", ""]
+             'NOMBRE "IBERIA"', "TESELA 14", "ELEV 0",
+             "VIENTO 250 9 7 60  260 28 15 40   ; oeste-suroeste: suelo 9 kt, 5 km 28 kt (oscilan 2 y 5 kt/h como mucho)", ""]
     obst = []          # pistas y aproximaciones finales: las montanas no pueden invadirlas
     land = [poly_ll(PENINSULA), poly_ll(MARRUECOS)] + [poly_ll(p) for p in ISLAS] + \
            [circle_ll(*c) for c in CIRCULOS]

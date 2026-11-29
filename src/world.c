@@ -45,8 +45,13 @@ int world_open(World *w, const char *fname)
     off_apt = rd32(h + 32);
     w->elev = (s16)rd16(h + 36);
     w->vis_km = rd16(h + 38);
-    memcpy(w->name, h + 40, 24); w->name[24] = 0;
-    for (i = 23; i >= 0 && (w->name[i] == ' ' || !w->name[i]); i--) w->name[i] = 0;
+    memcpy(w->name, h + 40, 14); w->name[14] = 0;
+    for (k = 0; k < 2; k++) {                       /* viento: h[54..63], 5 bytes por nivel */
+        const u8 *q = h + 54 + k * 5;
+        w->wl[k].dir = rd16(q); w->wl[k].kt = q[2]; w->wl[k].osc_kt = q[3]; w->wl[k].osc_dir = q[4];
+    }
+    if (!w->wl[0].kt && !w->wl[1].kt) w->wl[0].kt = w->wl[1].kt = 6;   /* escenario sin viento: 6 nudos del norte, como siempre */
+    for (i = 13; i >= 0 && (w->name[i] == ' ' || !w->name[i]); i--) w->name[i] = 0;
 
     n = (u32)w->ntx * w->nty;
     b = (u8 *)malloc((size_t)(n * 8));

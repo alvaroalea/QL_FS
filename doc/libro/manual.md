@@ -129,17 +129,17 @@ Las distancias del escenario están a escala 1:2, así que los vuelos duran la m
 
 | OACI | Aeropuerto | Pistas | Elev. (m) | ATIS | Torre | ILS (pista principal) |
 |:--|:--------|:--|--:|:--|:--|:---------|
-| LEMD | Madrid Barajas | 32L / 32R | 610 | 118.67 | 118.15 | 109.90 (32R: 111.90) |
+| LEMD | Madrid Barajas | 32L / 32R | 610 | 118.70 | 118.15 | 109.90 (32R: 111.90) |
 | LEBL | Barcelona El Prat | 25R / 25L | 4 | 118.65 | 118.10 | 110.30 (25L: 108.30) |
-| LEPA | Palma de Mallorca | 24L / 24R | 8 | 119.42 | 118.30 | 109.70 (24R: 108.10) |
+| LEPA | Palma de Mallorca | 24L / 24R | 8 | 119.40 | 118.30 | 109.70 (24R: 108.10) |
 | LEIB | Ibiza | 24 | 7 | 127.05 | 118.80 | 110.90 |
 | LEVC | Valencia | 12 | 69 | 125.40 | 118.50 | 110.50 |
-| LEMG | Málaga | 13L / 13R | 16 | 118.37 | 118.45 | 109.50 (13R: 111.50) |
-| LEZL | Sevilla | 27 | 34 | 127.27 | 118.10 | 109.10 |
-| LEST | Santiago | 17 | 370 | 120.62 | 118.75 | 110.70 |
-| LEAS | Asturias | 29 | 127 | 118.97 | 118.15 | 109.30 |
+| LEMG | Málaga | 13L / 13R | 16 | 118.35 | 118.45 | 109.50 (13R: 111.50) |
+| LEZL | Sevilla | 27 | 34 | 127.25 | 118.10 | 109.10 |
+| LEST | Santiago | 17 | 370 | 120.60 | 118.75 | 110.70 |
+| LEAS | Asturias | 29 | 127 | 118.95 | 118.15 | 109.30 |
 | LPPT | Lisboa | 03 | 114 | 124.15 | 118.10 | 110.10 |
-| GCTS | Tenerife Sur | 07 | 64 | 118.37 | 119.00 | 108.90 |
+| GCTS | Tenerife Sur | 07 | 64 | 118.40 | 119.00 | 108.90 |
 | GCFV | Fuerteventura | 01 | 26 | 120.05 | 118.25 | 108.70 |
 | GCLP | Gran Canaria | 03L / 03R | 24 | 118.05 | 118.30 | 111.10 (03R: 111.70) |
 | LEBB | Bilbao | 12 | 42 | 124.65 | 118.25 | 108.50 |
@@ -417,7 +417,7 @@ Cada pulsación cambia la frecuencia un paso; con **Mayús** va en sentido contr
 
 **Vistas.** La vista de cabina es la de trabajo; **persecución**, **torre** y **lateral** sirven para ver el avión desde fuera y para el espectáculo. Pulsa **V** hasta volver a la cabina antes de aterrizar con instrumentos.
 
-**Viento.** Sopla siempre del norte a 6 kt. La torre lo comunica y elige la pista en uso.
+**Viento.** Cada partida tiene su propio viento, que cambia despacio con la hora, con el lugar y con la altitud: en Iberia sopla del oeste, más flojo en el suelo (unos 9 kt) y más fuerte a 5 km (unos 28 kt), y no cambia más de unos 5 kt ni 30° por hora. La torre y el ATIS comunican el viento del aeropuerto y eligen la pista en uso (la cambian solo si hay más de 5 kt de viento de cola, y nunca durante la aproximación). El ATIS revisa el viento cada 10 minutos y cambia de letra si varía. El viento se guarda con la partida.
 
 **Visibilidad.** El escenario ibérico tiene una visibilidad de 40 km; más allá, el suelo se difumina en neblina.
 

@@ -18,7 +18,7 @@ command -v xelatex >/dev/null || { echo "xelatex missing (texlive-xetex)" >&2; e
 QFS_LANG=en $PY tools/dibujos_aviones.py data "$IMG" > build/libro_en/medidas.txt
 QFS_LANG=en $PY tools/teclado_ql.py "$IMG/teclado_ql_en.pdf" > /dev/null
 gcc -std=c89 -DHOST -O1 -Isrc -DQFS_LANG=_en src/fixmath.c src/tables.c src/gfx.c src/world.c src/view3d.c src/aircraft.c src/flight.c \
-    src/nav.c src/atc.c src/util.c src/panel.c src/map.c src/sound.c src/sim.c src/platform_host.c tests/figuras.c -lm -o build/figuras_en
+    src/nav.c src/atc.c src/wind.c src/util.c src/panel.c src/map.c src/sound.c src/sim.c src/platform_host.c tests/figuras.c -lm -o build/figuras_en
 ./build/figuras_en
 $PY tools/qlscr2png.py build/shots/fig_menu.scr "$IMG/menu.png"
 $PY tools/panel_anotado.py build/shots/fig_cabina_bimotor.png "$IMG/panel_anotado.png" 2>/dev/null || true

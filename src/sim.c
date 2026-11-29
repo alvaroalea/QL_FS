@@ -3,6 +3,7 @@
 #include "map.h"
 #include "platform.h"
 #include "sound.h"
+#include "wind.h"
 #include "util.h"
 #include "qfs_prof.h"
 #include "lang.h"
@@ -129,6 +130,18 @@ static void place_land(const Airport *ap, const Runway *rw, s32 sx, s32 cx)
     if (sim.ac.eng_type != ENG_NONE) sim.f.thr[0] = sim.f.thr[1] = FXF(sim.ac.eng_type == ENG_JET ? LAND_THR_JET : LAND_THR, 100);   /* potencia de descenso */
 }
 
+/* Viento del avion: se revisa cada 10 minutos del simulador o cada 5 km de camino (el campo de viento varia como mucho unos
+ * 5 grados y 1 nudo entre una revision y la siguiente), no en cada paso de fisica. */
+static void sim_wind_refresh(int force)
+{
+    Flight *f = &sim.f;
+    s32 slot = (s32)(sim.clock / 600UL), x = f->x >> 8, y = f->y >> 8;
+    sim.w.wind_clock = sim.clock;
+    if (!force && slot == sim.wslot && ABS(x - sim.wx) < 5000L && ABS(y - sim.wy) < 5000L) return;
+    sim.wslot = slot; sim.wx = x; sim.wy = y;
+    wind_at(&sim.w, sim.w.wind_seed, sim.clock, x, y, f->z >> 8, &f->wind_e, &f->wind_n);
+}
+
 void sim_reset(void)
 {
     const Airport *ap = &sim.w.apt[sim.start_apt];
@@ -168,7 +181,7 @@ void sim_reset(void)
         int i;
         for (i = 0; i < 2; i++) { sim.f.e[i].running = 0; sim.f.e[i].rpm = 0; sim.f.e[i].n1 = 0; sim.f.e[i].ff = 0; sim.f.thr[i] = 0; }
     }
-    sim.f.wind_e = 0; sim.f.wind_n = -FXI(3);      /* 6 nudos del norte */
+    sim_wind_refresh(1);
     nav_init(&sim.r);
     sim.r.com = ap->twr;
     sim.r.obs1 = rw->hdg;
@@ -199,6 +212,7 @@ typedef struct {
     u32 clock;
     int clock_sub, view_mode, look, zoom;
     int start_apt, start_mode, start_rwy, start_pt;
+    u32 wind_seed;                         /* semilla del viento de la partida */
 } Snap;
 
 static Snap sim_snap;                             /* ultima foto */
@@ -213,6 +227,7 @@ static void snap_take(int sel, int esc)
     p->clock = sim.clock; p->clock_sub = sim.clock_sub;
     p->view_mode = sim.view_mode; p->look = sim.look; p->zoom = sim.zoom;
     p->start_apt = sim.start_apt; p->start_mode = sim.start_mode; p->start_rwy = sim.start_rwy; p->start_pt = sim.start_pt;
+    p->wind_seed = sim.w.wind_seed;
     sim_snap_ok = 1;
 }
 
@@ -312,8 +327,10 @@ int sim_init(const char *scn, const char *acf, int hour)
     sim.start_mode = sim_start_mode;
     sim.start_rwy = sim_start_rwy;
     sim.start_pt = sim_start_pt;
+    /* semilla del viento: la de la partida guardada, o una nueva a partir del contador de 50 Hz (el tiempo que tarda el piloto en el menu) */
+    sim.w.wind_seed = sim_restore ? sim_snap.wind_seed : wind_seed(plat_ticks() + (u32)hour);
     sim_reset();
-    if (sim_restore) { snap_restore(sim_restore == 2); sim_restore = 0; }
+    if (sim_restore) { snap_restore(sim_restore == 2); sim_restore = 0; sim_wind_refresh(1); }
     panel_init(sim.scr, &sim.ac, acf, backbuf);   /* backbuf sirve de borrador para precalcular la rosa */
     snd_init();
     world_cache_autosize(&sim.w, plat_free_kb());   /* con RAM de sobra, mas teselas en cache (menos cargas de disco); con 640 KB no cambia nada */   /* con RAM de sobra, mas teselas en cache (menos cargas de disco); con 640 KB no cambia nada */
@@ -702,6 +719,7 @@ void sim_frame(void)
         n++;
     }
     if ((s32)(now - sim.tick_phys) > 8) sim.tick_phys = now;      /* no acumular retraso */
+    sim_wind_refresh(0);
     if (contact) atc_update(&sim.atc, &sim.w, &sim.f, &sim.r, 1);     /* (atc_update solo lee com y squawk de Radios: no necesita nav_update) */
     atc_scroll(&sim.atc);
     if (!sim.map) {                                                            /* con el mapa abierto no se pinta ni la vista ni el panel */
@@ -825,6 +843,7 @@ static void sch_k(u32 t)                       /* teclado, mandos, mapa, contact
     controls_frame();
     map_service();
     contact = hit(KEY_K);
+    sim_wind_refresh(0);
     if (contact) atc_update(&sim.atc, &sim.w, &sim.f, &sim.r, 1);     /* (atc_update solo lee com y squawk de Radios: no necesita nav_update) */
     if (hit(KEY_W)) sim_vjob_wire = !sim_vjob_wire;
     if ((++sch_kn & 3) == 0) atc_scroll(&sim.atc);

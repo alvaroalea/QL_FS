@@ -14,7 +14,7 @@ CFLAGS += $(if $(filter-out es,$(QLANG)),-DQFS_LANG=_$(QLANG))
 PANELES = data/planeador.src data/mono.src data/bimotor.src data/reactor.src   # fondo del panel de cada avion (volcado de pantalla)
 
 COMUN   = src/fixmath.c src/tables.c src/gfx.c src/world.c src/view3d.c \
-          src/aircraft.c src/flight.c src/nav.c src/atc.c src/util.c \
+          src/aircraft.c src/flight.c src/nav.c src/atc.c src/wind.c src/util.c \
           src/panel.c src/map.c src/sound.c src/sim.c
 
 all: datos prueba capturas cartas
@@ -52,13 +52,17 @@ build/hosttest: $(COMUN) src/platform_host.c tests/hosttest.c src/*.h
 build/iberiatest: $(COMUN) src/platform_host.c tests/iberiatest.c src/*.h
 	$(CC) $(CFLAGS) $(COMUN) src/platform_host.c tests/iberiatest.c -o $@
 
+build/windtest: src/fixmath.c src/tables.c src/world.c src/wind.c tests/windtest.c src/*.h
+	$(CC) $(CFLAGS) src/fixmath.c src/tables.c src/world.c src/wind.c tests/windtest.c -lm -o $@
+
 build/figuras: $(COMUN) src/platform_host.c tests/figuras.c src/*.h
 	$(CC) $(CFLAGS) $(COMUN) src/platform_host.c tests/figuras.c -lm -o $@
 
-prueba: datos build/hosttest build/iberiatest build/figuras
+prueba: datos build/hosttest build/iberiatest build/figuras build/windtest
 	@mkdir -p build/shots
 	./build/hosttest
 	./build/iberiatest
+	./build/windtest
 	./build/figuras
 
 # cartas aeronauticas del escenario iberico, en dos pasos:

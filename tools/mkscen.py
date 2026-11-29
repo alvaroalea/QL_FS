@@ -7,6 +7,8 @@ Formato (una orden por linea, ';' comenta; coordenadas en metros, x = este,
 y = norte, rumbos en grados):
 
   NOMBRE "texto"                 TESELA log2 (14 = 16384 m)     ELEV metros
+  VIENTO dir kt osc_kt osc_grados dir5 kt5 osc_kt5 osc_grados5
+        (viento medio del suelo y de 5 km: de donde sopla, fuerza y cuanto oscila; sin la orden, 6 kt del norte fijos)
   AEROPUERTO id "nombre" x y elev ATIS f TWR f "texto ATIS"
   PISTA id num xu yu rumbo largo ancho [ILS f] [LUCES]
         (xu,yu = umbral de la cabecera 'num'; se genera tambien la opuesta)
@@ -93,6 +95,7 @@ class Scen:
         s.objs, s.navs, s.apts = [], [], {}
         s.numbers = []          # numeros de pista pendientes (la letra L/R solo se pinta si hay dos pistas con el mismo numero)
         s.vis = 0
+        s.wind = (0, 0, 0, 0, 0, 0, 0, 0)    # VIENTO: suelo y 5 km (dir, kt, oscilacion kt, oscilacion grados); todo a 0 = 6 kt del norte
         s.apt_order = []
 
     # ---------------------------------------------------------------- objetos
@@ -324,6 +327,8 @@ class Scen:
                 s.tlog = int(a[0])
             elif cmd == "ELEV":
                 s.elev = int(a[0])
+            elif cmd == "VIENTO":
+                s.wind = tuple(int(float(v)) for v in a[:8])
             elif cmd == "AEROPUERTO":
                 kw = {a[i].upper(): a[i + 1] for i in range(5, len(a) - 1, 2) if a[i].upper() in ("ATIS", "TWR")}
                 s.apts[a[0]] = dict(name=a[1], x=f(2), y=f(3), elev=int(f(4)),
@@ -635,8 +640,10 @@ class Scen:
             for tx in range(ntx):
                 if (tx, ty) not in tiles:
                     struct.pack_into(">IHh", tdir, (ty * ntx + tx) * 8, 0, 0, tile_elev.get((tx, ty), s.elev))
-        hdr = struct.pack(">4sHHiiHHHHIIIhH24s", b"QFS1", 1, s.tlog, ox, oy, ntx, nty, len(s.navs),
-                          len(s.apt_order), off_tdir, off_nav, off_apt, s.elev, s.vis, s.name.upper().encode()[:24].ljust(24))
+        hdr = struct.pack(">4sHHiiHHHHIIIhH14s", b"QFS1", 1, s.tlog, ox, oy, ntx, nty, len(s.navs),
+                          len(s.apt_order), off_tdir, off_nav, off_apt, s.elev, s.vis, s.name.upper().encode()[:14].ljust(14))
+        hdr += struct.pack(">HBBBHBBB", s.wind[0] % 360, s.wind[1], s.wind[2], s.wind[3], s.wind[4] % 360, s.wind[5], s.wind[6], s.wind[7])
+        assert len(hdr) == 64
         hdr = hdr.ljust(64, b"\0")
         data = hdr + bytes(tdir) + navb + aptb + texts + blobs
         open(out, "wb").write(data)

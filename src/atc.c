@@ -2,11 +2,13 @@
  * y en el simulador original); la interfaz del programa esta en espanol. */
 #include "atc.h"
 #include "util.h"
+#include "wind.h"
 
 void atc_init(Atc *a)
 {
     a->apt = NULL; a->mode = 0; a->phase = PH_PARKED; a->rwy = 0;
     a->text[0] = 0; a->pos = a->len = a->hold = 0; a->letter = 'A'; a->new_msg = 0;
+    a->rwy_apt = NULL; a->w_deg = a->w_kt = a->w_rwy = 0; a->w_slot = -1;
 }
 
 void atc_say(Atc *a, const char *s)
@@ -29,21 +31,26 @@ static int rwy_num(u16 hdg)
     return n == 0 ? 36 : n;
 }
 
-/* viento: de donde sopla (grados) y nudos */
-static void wind_from(const Flight *f, int *deg, int *kt)
+/* viento del aeropuerto (hacia donde sopla, m/s Q16): el del campo de viento en sus coordenadas y a su altitud, no el del avion */
+static void apt_wind(const World *w, const Airport *ap, s32 *e, s32 *n)
 {
-    s32 e = f->wind_e, n = f->wind_n;
+    wind_at(w, w->wind_seed, w->wind_clock, ap->x, ap->y, ap->elev, e, n);
+}
+
+/* de donde sopla (grados) y nudos */
+static void wind_from(s32 e, s32 n, int *deg, int *kt)
+{
     u16 to = iatan2(n, e);
     *deg = (int)(((s32)(u16)(to + 32768U) * 360L) >> 16);
     if (*deg == 0) *deg = 360;
     *kt = (int)(MS2KT(isqrt32((u32)(MULS16(e >> 8, e >> 8) + MULS16(n >> 8, n >> 8))) << 8) >> 16);
 }
 
-static int best_runway(const Airport *ap, const Flight *f)
+static int best_runway(const Airport *ap, s32 e, s32 n)
 {
     int i, best = 0;
     s16 bd = 32767, d;
-    u16 from = (u16)(iatan2(f->wind_n, f->wind_e) + 32768U);
+    u16 from = (u16)(iatan2(n, e) + 32768U);
     for (i = 0; i < ap->nrwy; i++) {
         d = (s16)(ap->rwy[i].hdg - from);
         if (d < 0) d = (s16)-d;
@@ -52,10 +59,29 @@ static int best_runway(const Airport *ap, const Flight *f)
     return best;
 }
 
-static void add_wind_rwy(char *m, const Airport *ap, int r, const Flight *f)
+/* pista en uso: la mejor para el viento, pero sin cambiar a cada variacion:
+ *  - con la torre en aproximacion, aterrizaje o despegue, no cambia;
+ *  - con viento en calma (< 3 kt) se mantiene la actual, o la primera del aeropuerto;
+ *  - si no, solo cambia si la actual tiene mas de 5 kt de viento de cola. */
+static int choose_runway(const Atc *a, const Airport *ap, s32 e, s32 n)
+{
+    int cur = a->rwy_apt == ap && a->rwy < ap->nrwy ? a->rwy : -1, wd, wk;
+    wind_from(e, n, &wd, &wk);
+    if (cur >= 0 && a->mode == 2 && (a->phase == PH_APPROACH || a->phase == PH_LAND || a->phase == PH_TAKEOFF)) return cur;
+    if (wk < 3) return cur >= 0 ? cur : 0;
+    if (cur >= 0) {
+        u16 from = (u16)(iatan2(n, e) + 32768U);
+        s16 d = (s16)(ap->rwy[cur].hdg - from);
+        if (d < 0) d = (s16)-d;
+        if ((int)(-(((s32)wk * fxcos((((s32)d * 45L) >> 13) * FX_DEG)) >> 16)) <= 5) return cur;   /* d en grados (0..180): cola <= 5 kt, se queda */
+    }
+    return best_runway(ap, e, n);
+}
+
+static void add_wind_rwy(char *m, const Airport *ap, int r, s32 e, s32 n)
 {
     int wd, wk;
-    wind_from(f, &wd, &wk);
+    wind_from(e, n, &wd, &wk);
     u_cat(m, "RUNWAY ", ATC_TEXT);
     u_catn(m, rwy_num(ap->rwy[r].hdg), 2, '0', ATC_TEXT);
     u_cat(m, ", WIND ", ATC_TEXT);
@@ -63,29 +89,35 @@ static void add_wind_rwy(char *m, const Airport *ap, int r, const Flight *f)
     else { u_catn(m, wd, 3, '0', ATC_TEXT); u_cat(m, " AT ", ATC_TEXT); u_catn(m, wk, 1, ' ', ATC_TEXT); }
 }
 
-static void build_atis(Atc *a, const Flight *f)
+static void build_atis(Atc *a, const World *w, int new_letter)
 {
     char m[ATC_TEXT];
     const Airport *ap = a->apt;
     char l[2];
-    int r = best_runway(ap, f);
+    s32 e, n;
+    int r, wd, wk;
+    apt_wind(w, ap, &e, &n);
+    r = choose_runway(a, ap, e, n);
+    wind_from(e, n, &wd, &wk);
+    if (new_letter) a->letter = a->letter >= 'Z' ? 'A' : (char)(a->letter + 1);
     l[0] = a->letter; l[1] = 0;
     m[0] = 0;
     u_cat(m, ap->name, ATC_TEXT); u_cat(m, " INFORMATION ", ATC_TEXT); u_cat(m, l, ATC_TEXT);
     u_cat(m, ". ", ATC_TEXT);
-    add_wind_rwy(m, ap, r, f);
+    add_wind_rwy(m, ap, r, e, n);
     u_cat(m, ". ALTIMETER 2992. ", ATC_TEXT);
     u_cat(m, ap->atis_text ? ap->atis_text : "", ATC_TEXT);
     u_cat(m, " ADVISE YOU HAVE ", ATC_TEXT); u_cat(m, l, ATC_TEXT); u_cat(m, ".   ", ATC_TEXT);
     atc_say(a, m);
-    a->rwy = r;
+    a->rwy = r; a->rwy_apt = ap;
+    a->w_deg = wd; a->w_kt = wk; a->w_rwy = r; a->w_slot = (int)(w->wind_clock / 600UL);
 }
 
 void atc_update(Atc *a, World *w, const Flight *f, const Radios *rd, int contact)
 {
     int i, mode = 0;
     const Airport *ap = NULL;
-    s32 x = f->x >> 8, y = f->y >> 8, d = 0, kt;
+    s32 x = f->x >> 8, y = f->y >> 8, d = 0, kt, we = 0, wn = 0;
     char m[ATC_TEXT];
 
     for (i = 0; i < w->napt; i++) {
@@ -98,7 +130,15 @@ void atc_update(Atc *a, World *w, const Flight *f, const Radios *rd, int contact
     if (ap != a->apt || mode != a->mode) {
         a->apt = ap; a->mode = mode;
         a->text[0] = 0; a->len = a->pos = 0;
-        if (mode == 1) build_atis(a, f);
+        if (mode == 1) build_atis(a, w, 0);
+    } else if (mode == 1 && (int)(w->wind_clock / 600UL) != a->w_slot) {
+        /* cada 10 minutos el ATIS revisa el viento; si cambia el viento o la pista, informa con una letra nueva */
+        s32 e, n; int wd, wk, r;
+        apt_wind(w, ap, &e, &n);
+        wind_from(e, n, &wd, &wk);
+        r = choose_runway(a, ap, e, n);
+        if (wd != a->w_deg || wk != a->w_kt || r != a->w_rwy) build_atis(a, w, 1);
+        else a->w_slot = (int)(w->wind_clock / 600UL);
     }
     if (!ap) return;
     kt = MS2KT(f->gs) >> 16;
@@ -124,18 +164,19 @@ void atc_update(Atc *a, World *w, const Flight *f, const Radios *rd, int contact
 
     m[0] = 0;
     u_cat(m, ap->name, ATC_TEXT); u_cat(m, " TOWER, ", ATC_TEXT);
-    a->rwy = best_runway(ap, f);
+    apt_wind(w, ap, &we, &wn);
+    a->rwy = choose_runway(a, ap, we, wn); a->rwy_apt = ap;
     if (f->on_ground && kt < 20) {
-        add_wind_rwy(m, ap, a->rwy, f);
+        add_wind_rwy(m, ap, a->rwy, we, wn);
         u_cat(m, ", CLEARED FOR TAKEOFF.", ATC_TEXT);
         a->phase = PH_TAKEOFF;
     } else if (!f->on_ground && d < 9000) {
         s16 dh = (s16)((u16)fxmul(f->psi, RAD2BAM) - ap->rwy[a->rwy].hdg);
-        add_wind_rwy(m, ap, a->rwy, f);
+        add_wind_rwy(m, ap, a->rwy, we, wn);
         if (ABS(dh) < 5461) { u_cat(m, ", CLEARED TO LAND.", ATC_TEXT); a->phase = PH_LAND; }
         else { u_cat(m, ", ENTER DOWNWIND, REPORT FINAL.", ATC_TEXT); a->phase = PH_APPROACH; }
     } else if (!f->on_ground && d < 25000L) {
-        add_wind_rwy(m, ap, a->rwy, f);
+        add_wind_rwy(m, ap, a->rwy, we, wn);
         u_cat(m, ", ALTIMETER 2992, REPORT 5 MILES FINAL.", ATC_TEXT);
         a->phase = PH_APPROACH;
     } else if (!f->on_ground) {

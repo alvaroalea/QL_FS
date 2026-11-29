@@ -131,17 +131,17 @@ The scenery distances are at 1:2 scale, so flights last half as long. Coordinate
 
 | ICAO | Airport | Runways | Elev. (m) | ATIS | Tower | ILS (main runway) |
 |:--|:--------|:--|--:|:--|:--|:---------|
-| LEMD | Madrid Barajas | 32L / 32R | 610 | 118.67 | 118.15 | 109.90 (32R: 111.90) |
+| LEMD | Madrid Barajas | 32L / 32R | 610 | 118.70 | 118.15 | 109.90 (32R: 111.90) |
 | LEBL | Barcelona El Prat | 25R / 25L | 4 | 118.65 | 118.10 | 110.30 (25L: 108.30) |
-| LEPA | Palma de Mallorca | 24L / 24R | 8 | 119.42 | 118.30 | 109.70 (24R: 108.10) |
+| LEPA | Palma de Mallorca | 24L / 24R | 8 | 119.40 | 118.30 | 109.70 (24R: 108.10) |
 | LEIB | Ibiza | 24 | 7 | 127.05 | 118.80 | 110.90 |
 | LEVC | Valencia | 12 | 69 | 125.40 | 118.50 | 110.50 |
-| LEMG | Málaga | 13L / 13R | 16 | 118.37 | 118.45 | 109.50 (13R: 111.50) |
-| LEZL | Sevilla | 27 | 34 | 127.27 | 118.10 | 109.10 |
-| LEST | Santiago | 17 | 370 | 120.62 | 118.75 | 110.70 |
-| LEAS | Asturias | 29 | 127 | 118.97 | 118.15 | 109.30 |
+| LEMG | Málaga | 13L / 13R | 16 | 118.35 | 118.45 | 109.50 (13R: 111.50) |
+| LEZL | Sevilla | 27 | 34 | 127.25 | 118.10 | 109.10 |
+| LEST | Santiago | 17 | 370 | 120.60 | 118.75 | 110.70 |
+| LEAS | Asturias | 29 | 127 | 118.95 | 118.15 | 109.30 |
 | LPPT | Lisboa | 03 | 114 | 124.15 | 118.10 | 110.10 |
-| GCTS | Tenerife Sur | 07 | 64 | 118.37 | 119.00 | 108.90 |
+| GCTS | Tenerife Sur | 07 | 64 | 118.40 | 119.00 | 108.90 |
 | GCFV | Fuerteventura | 01 | 26 | 120.05 | 118.25 | 108.70 |
 | GCLP | Gran Canaria | 03L / 03R | 24 | 118.05 | 118.30 | 111.10 (03R: 111.70) |
 | LEBB | Bilbao | 12 | 42 | 124.65 | 118.25 | 108.50 |
@@ -421,7 +421,7 @@ Each key press changes the frequency by one step; with **Shift** it goes the oth
 
 **Views.** The cockpit view is the working one; **chase**, **tower** and **side** are for seeing the aircraft from outside and for show. Press **V** until you are back in the cockpit before an instrument landing.
 
-**Wind.** It always blows from the north at 6 kt. The tower reports it and chooses the runway in use.
+**Wind.** Every flight has its own wind, which changes slowly with time, place and altitude: over Iberia it blows from the west, lighter at the surface (about 9 kt) and stronger at 5 km (about 28 kt), and it never changes by more than about 5 kt or 30° per hour. The tower and ATIS report the airport's wind and choose the runway in use (they change it only with more than 5 kt of tailwind, and never during the approach). The ATIS rechecks the wind every 10 minutes and changes its letter if it varies. The wind is saved with the game.
 
 **Visibility.** The Iberian scenery has a visibility of 40 km; beyond that, the ground fades into haze.
 
