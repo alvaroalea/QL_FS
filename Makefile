@@ -58,10 +58,10 @@ src/%.o: src/%.s
 QLTOOLS ?= qltools
 QXLTOOL ?= qxltool
 WINMB   ?= 4
-DATOS    = build/demo.scn build/iberia.scn data/planeador.acf data/mono.acf data/bimotor.acf data/reactor.acf \
+DATOS    = build/demo.scn build/iberia.scn data/planeador.acb data/mono.acb data/bimotor.acb data/reactor.acb \
           data/planeador.src data/mono.src data/bimotor.src data/reactor.src
 
-DISCOFILES = boot afs demo_scn iberia_scn planeador_acf mono_acf bimotor_acf reactor_acf planeador_src mono_src bimotor_src reactor_src
+DISCOFILES = boot afs demo_scn iberia_scn planeador_acb mono_acb bimotor_acb reactor_acb planeador_src mono_src bimotor_src reactor_src
 
 $(DATOS):
 	$(MAKE) -f Makefile.pc datos

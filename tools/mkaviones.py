@@ -22,6 +22,12 @@ class M:
     def line(s, col, a, b):
         s.f.append(("L", col, None, (a, b)))
 
+    def leg(s, col, top, foot):             # pata del tren: se recoge al subir el tren
+        s.f.append(("T", col, None, (top, foot)))
+
+    def prop(s, eng, a, b):                 # pala de la helice (parado) / disco (en marcha)
+        s.f.append(("H", eng, None, (a, b)))
+
     def fus(s, y0, nose, zf, zr, tail, w, h, fill=BLANCO):
         n = s.vert(0, y0 + h * 0.45, nose)
         a = [s.vert(-w, y0 + h, zf), s.vert(w, y0 + h, zf), s.vert(w, y0, zf), s.vert(-w, y0, zf)]
@@ -51,14 +57,14 @@ class M:
             if kind == "F":
                 out.append("F = %d, %d, %s" % (a, b, ", ".join(map(str, idx))))
             else:
-                out.append("L = %d, %s" % (a, ", ".join(map(str, idx))))
+                out.append("%s = %d, %s" % (kind, a, ", ".join(map(str, idx))))
         return "\n".join(out)
 
 
 def gear(m, y, zmain, znose, half):
     for x in (-half, half):
-        m.line(C_NEGRO, m.vert(x * .6, y, zmain), m.vert(x, 0, zmain))
-    m.line(C_NEGRO, m.vert(0, y, znose), m.vert(0, 0, znose))
+        m.leg(C_NEGRO, m.vert(x * .6, y, zmain), m.vert(x, 0, zmain))
+    m.leg(C_NEGRO, m.vert(0, y, znose), m.vert(0, 0, znose))
 
 
 def mono():
@@ -67,7 +73,7 @@ def mono():
     m.wing(2.05, 5.5, 1.5, 0.0)
     m.wing(1.05, 1.8, -4.3, -5.1)
     m.fin(1.2, 2.6, -3.9, -5.2, -4.8)
-    m.line(C_NEGRO, m.vert(-0.9, 1.3, 4.1), m.vert(0.9, 1.3, 4.1))
+    m.prop(0, m.vert(-0.9, 1.3, 4.1), m.vert(0.9, 1.3, 4.1))
     gear(m, 0.7, 0.9, 3.0, 1.2)
     return m
 
@@ -81,7 +87,7 @@ def bimotor():
         d = m.vert(x, 0.7, 1.0); e = m.vert(x, 1.0, -1.0)
         m.face(GRISCLARO, C_NEGRO, a, b, c); m.face(GRISCLARO, C_NEGRO, a, c, d); m.face(GRISCLARO, C_NEGRO, a, d, b)
         m.face(GRISCLARO, C_NEGRO, b, c, e); m.face(GRISCLARO, C_NEGRO, c, d, e); m.face(GRISCLARO, C_NEGRO, d, b, e)
-        m.line(C_NEGRO, m.vert(x - .9, 1.1, 2.7), m.vert(x + .9, 1.1, 2.7))
+        m.prop(0 if x < 0 else 1, m.vert(x - .9, 1.1, 2.7), m.vert(x + .9, 1.1, 2.7))
     m.wing(1.3, 2.2, -4.7, -5.6)
     m.fin(1.3, 3.0, -4.2, -5.8, -5.3)
     gear(m, 0.8, 0.8, 3.4, 2.4)
@@ -109,7 +115,7 @@ def planeador():
     m.wing(1.25, 8.5, 1.1, 0.1, fill=BLANCO)
     m.wing(1.75, 1.4, -6.0, -6.6, fill=ROJO)
     m.fin(0.8, 1.8, -5.6, -6.6, -6.3)
-    m.line(C_NEGRO, m.vert(0, 0.4, 0.5), m.vert(0, 0, 0.5))
+    m.leg(C_NEGRO, m.vert(0, 0.4, 0.5), m.vert(0, 0, 0.5))      # patin
     return m
 
 
@@ -251,6 +257,6 @@ for fn, (txt, mk) in AVIONES.items():
     m = mk()
     open(os.path.join(dst, fn), "w").write(
         "; avion para AFS - texto CLAVE = valor (';' comenta)\n" + txt +
-        "; ---- modelo exterior: V = x,y,z (m)  F = relleno, contorno, vertices  L = color, a, b\n" +
+        "; ---- modelo exterior: V = x,y,z (m)  F = relleno, contorno, vertices  L = color, a, b  T = color, anclaje, rueda (tren)  H = motor, a, b (helice)\n" +
         m.text() + "\n")
     print(fn, len(m.v), "vertices", len(m.f), "caras")

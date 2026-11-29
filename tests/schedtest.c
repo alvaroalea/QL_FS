@@ -14,7 +14,7 @@ int main(void)
     char acf[64];
     int t, calls = 0, rot = 0;
     u32 n0;
-    plat_path(acf, "mono.acf");
+    plat_path(acf, "mono.acb");
     if (sim_init("build/iberia.scn", acf, 12)) { printf("no carga\n"); return 1; }
     host_ticks = 1000;
     sim.f.thr[0] = FX_ONE;

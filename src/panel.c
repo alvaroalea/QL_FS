@@ -219,12 +219,12 @@ void panel_build(u8 *scr, const AircraftDef *ac)
 }
 #endif
 
-/* "flp1_mono_acf" / "data/mono.acf" -> "flp1_mono_src" / "data/mono.src" */
+/* "flp1_mono_acb" / "data/mono.acb" -> "flp1_mono_src" / "data/mono.src" */
 static void src_path(char *out, const char *acf)
 {
     int n = (int)strlen(acf);
     strcpy(out, acf);
-    if (n >= 3 && !strcmp(out + n - 3, "acf")) strcpy(out + n - 3, "src");
+    if (n >= 3 && !strcmp(out + n - 3, "acb")) strcpy(out + n - 3, "src");
     else strcat(out, ".src");
 }
 

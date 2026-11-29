@@ -18,7 +18,7 @@ rm -f $D/src/* $D/*.o $D/perfil.txt $D/qfs.MAP
 [ -f build/iberia.scn ] || make -f Makefile.pc datos >/dev/null
 for f in src/*.c src/*.h src/*.s; do sed -e '/^static .*(/ s/^static //' "$f" > $D/src/$(basename "$f"); done
 OBJS=""
-for s in main_ql sim fixmath tables gfx world view3d aircraft flight nav atc util panel map sound platform_ql ql_envsetup prof $([ -f src/bench.c ] && echo bench); do
+for s in main_ql sim fixmath tables gfx world view3d aircraft flight nav atc wind util panel map sound platform_ql ql_envsetup prof $([ -f src/bench.c ] && echo bench); do
   out=$(qcc -O -DPLAT_QL -DQFS_PROF -DPROF_SCENE=$SCENE -DUSE_ASM_FXMUL -DUSE_ASM_FXDIV -DUSE_ASM_GFX -DUSE_ASM_XFORM -DUSE_ASM_MDQ -DUSE_ASM_3D -DUSE_ASM_POLY -DUSE_ASM_XOBJ $PROFFLAGS -I$D/src -c $D/src/$s.c -o $D/$s.o 2>&1)
   [ -n "$out" ] && echo "$out"
   echo "$out" | grep -qi "error" && exit 1
@@ -28,7 +28,7 @@ for s in ql68k qdos68k; do qcc -c $D/src/$s.s -o $D/$s.o || exit 1; OBJS="$OBJS 
 (cd $D && qcc -ms -o qfs $OBJS) || exit 1
 rm -f $D/prof.win
 printf '100 REMark QFS perfil\n110 D$ = "win1_"\n120 MODE 4\n130 EXEC_W win1_qfs\n' > $D/boot
-( echo "wr $D/boot boot"; echo "wr $D/qfs qfs"; echo "wr build/iberia.scn iberia_scn"; echo "wr data/mono.acf mono_acf"; echo "wr data/reactor.acf reactor_acf"; echo quit ) | qxltool -w $D/prof.win 4 QFS > /dev/null || exit 1
+( echo "wr $D/boot boot"; echo "wr $D/qfs qfs"; echo "wr build/iberia.scn iberia_scn"; echo "wr data/mono.acb mono_acb"; echo "wr data/reactor.acb reactor_acb"; echo quit ) | qxltool -w $D/prof.win 4 QFS > /dev/null || exit 1
 printf 'SYSROM = %s\nIPC_ROM = Hermes2_20_rom\nROMDIR = %s\nRAMTOP = %s\nSPEED = %s\nDEVICE = WIN1,%s/%s/prof.win,qdos-native\nBOOT_DEVICE = win1\nSKIP_BOOT = 1\nCPU_HOG = 1\nSOUND = 0\nHW_TRACE = %s\n' "${SYSROM:-MIN198.rom}" "${ROMDIR:-$HOME/src/sQLux/build/roms}" "${RAMTOP:-768}" ${SPEEDV:-1.0} "$R" "$D" "${HW_TRACE:-0}" > $D/prof.ini
 fi
 [ -n "$BUILD_ONLY" ] && exit 0

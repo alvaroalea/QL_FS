@@ -16,7 +16,7 @@ expanded memory and on emulators (sQLux, QPC2, QXL…).
 
 ## Features
 
-- **Four aircraft** with their own physics (editable `*_acf` files): a glider, a 160 HP single-engine plane, a
+- **Four aircraft** with their own physics (editable text sources `data/*.acf`, which `make` compiles to `*_acb`): a glider, a 160 HP single-engine plane, a
   2 × 300 HP twin with variable-pitch propellers and retractable gear, and an executive jet.
 - **Iberian Peninsula and the Canary Islands** at 1:2 scale: 14 airports with runways, taxiways, aprons, PAPI and lights,
   about 20 VOR/DME and 9 NDB en route, 33 cities, rivers, motorways, sea and the main mountain ranges. Plus a small

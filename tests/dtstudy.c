@@ -36,7 +36,7 @@ int main(void)
 {
     long i, n; double d; s32 x0, y0;
     printf("paso %.4f s\n", PHYS_DT / 65536.0);
-    setup("mono.acf");
+    setup("mono.acb");
     /* 1. despegue */
     sim.f.thr[0] = FX_ONE; x0 = sim.f.x; y0 = sim.f.y;
     for (i = 0; i < 25 * 60 * 2 && sim.f.on_ground; i++) {
@@ -63,7 +63,7 @@ int main(void)
     }
     printf("perdida_s %.2f\nperdida_ias %.1f\n", i / SPS, kt(sim.f.ias));
     /* 5. aterrizaje desde final a 3 km */
-    setup("mono.acf");
+    setup("mono.acb");
     {
         const Airport *ap = &sim.w.apt[0]; const Runway *rw = &ap->rwy[0];
         s32 sx = isin(rw->hdg), cx = icos(rw->hdg), dist = 3000;
@@ -75,7 +75,7 @@ int main(void)
         printf("aterrizaje_s %.2f\naterrizaje_vs_fpm %.0f\naterrizaje_crash %d\n", i / SPS, sim.f.vs / 65536.0 * 196.85, sim.f.crash);
     }
     /* 6. el caso mas duro para un Euler: reactor rapido (qn = 3) con una orden de profundidad brusca */
-    setup("reactor.acf");
+    setup("reactor.acb");
     { const Airport *ap = &sim.w.apt[0]; const Runway *rw = &ap->rwy[0];
       flight_place(&sim.f, rw->tx, rw->ty, ap->elev + 3000, rw->hdg, 130, 0); sim.f.thr[0] = sim.f.thr[1] = FXF(6, 10); }
     steps(5);

@@ -32,7 +32,7 @@ VNE = 160
 TECHO = 4200
 ALTURA_OJO = 1.5
 ACTITUD_SUELO = 0
-; ---- modelo exterior: V = x,y,z (m)  F = relleno, contorno, vertices  L = color, a, b
+; ---- modelo exterior: V = x,y,z (m)  F = relleno, contorno, vertices  L = color, a, b  T = color, anclaje, rueda (tren)  H = motor, a, b (helice)
 V = 0.00, 1.29, 4.00
 V = -0.60, 2.00, 1.80
 V = 0.60, 2.00, 1.80
@@ -78,7 +78,7 @@ F = 3, 0, 8, 5, 9
 F = 1, 0, 10, 11, 12, 13
 F = 1, 0, 14, 15, 16, 17
 F = 1, 0, 18, 19, 20, 21
-L = 0, 22, 23
-L = 0, 24, 25
-L = 0, 26, 27
-L = 0, 28, 29
+H = 0, 22, 23
+T = 0, 24, 25
+T = 0, 26, 27
+T = 0, 28, 29

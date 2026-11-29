@@ -25,7 +25,7 @@ The game comes as two images with the same contents: `afs.img` (720 KB floppy) a
 | `afs` | The simulator (executable, 102 KB). |
 | `iberia_scn` | Iberian Peninsula scenery (450 KB). |
 | `demo_scn` | "QL Valley" test scenery (19 KB). |
-| `planeador_acf`, `mono_acf`, `bimotor_acf`, `reactor_acf` | The four aircraft (glider, single, twin, jet). They are text files that can be edited. |
+| `planeador_acb`, `mono_acb`, `bimotor_acb`, `reactor_acb` | The four aircraft (glider, single, twin, jet). Binary files compiled from the text `.acf` files in the source tree. |
 | `planeador_src`, `mono_src`, `bimotor_src`, `reactor_src` | Panel background of each aircraft (RAW screen dump format). |
 | `<name>_sav` | Saved games, written with **G** in the menu, one per name (they appear as you save). |
 
@@ -75,7 +75,7 @@ The simulator's error messages are in Spanish; the English version translates th
 | Symptom | Probable cause |
 |:-------------------------|:---------------------------------------------|
 | "NO SE PUEDE ABRIR EL ESCENARIO" (cannot open the scenery) | `iberia_scn` or `demo_scn` is missing on the drive given by `D$`. |
-| "NO SE PUEDE LEER EL AVIÓN" (cannot read the aircraft) | One of the `*_acf` files is missing. |
+| "NO SE PUEDE LEER EL AVIÓN" (cannot read the aircraft) | One of the `*_acb` files is missing. |
 | "FALTA EL FICHERO DEL PANEL (.SRC)" (panel file missing) | The `*_src` file of the chosen aircraft is missing: the panel comes out black. |
 | "NO SE PUDO GUARDAR / CARGAR LA PARTIDA" (could not save / load the game) | Disk full or write-protected; or the chosen saved game comes from another machine or version. |
 | The QL stays blank when running | Check that line 130 of `boot` points to the right drive. |
@@ -208,7 +208,7 @@ The menu options cannot be changed in flight, but these can:
 
 # The aircraft {#cap-aviones}
 
-The simulator includes four aircraft. Their data are in text files (`*_acf`), so they can be tweaked or others added: just copy one and change the values.
+The simulator includes four aircraft. Their data are in text files (`data/*.acf`) that `make` compiles to `*_acb`, so they can be tweaked or others added: just copy one, change the values and run `make` again.
 
 ## Summary
 

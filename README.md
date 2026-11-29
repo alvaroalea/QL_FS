@@ -16,7 +16,7 @@ ampliación de memoria como en emuladores (sQLux, QPC2, QXL…).
 
 ## Características
 
-- **Cuatro aviones** con física propia (ficheros `*_acf` editables): planeador, monomotor de 160 HP, bimotor de
+- **Cuatro aviones** con física propia (fuentes `data/*.acf` en texto editable, que `make` compila a `*_acb`): planeador, monomotor de 160 HP, bimotor de
   2 × 300 HP con hélice de paso variable y tren retráctil, y reactor ejecutivo.
 - **Península Ibérica y Canarias** a escala 1:2: 14 aeropuertos con pistas, calles de rodaje, plataformas, PAPI y luces,
   unos 20 VOR/DME y 9 NDB en ruta, 33 ciudades, ríos, autovías, mar y los sistemas montañosos principales. Más un pequeño

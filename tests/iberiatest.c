@@ -44,7 +44,7 @@ int main(void)
 {
     char acf[64], scn[64];
     int i, a, k, bad = 0;
-    plat_path(acf, "mono.acf");
+    plat_path(acf, "mono.acb");
     strcpy(scn, "build/iberia.scn");
     if (sim_init(scn, acf, 12)) { printf("no carga\n"); return 1; }
     printf("escenario %s: %d aeropuertos, %d radioayudas, rejilla %dx%d, visibilidad %d km\n",

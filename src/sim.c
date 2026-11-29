@@ -317,6 +317,7 @@ static int snap_load(const char *name)            /* 1 = hay partida valida y qu
 
 int sim_init(const char *scn, const char *acf, int hour)
 {
+    aircraft_free(&sim.ac);                         /* el modelo del vuelo anterior: sin esto se perdia ~1 KB por vuelo */
     memset(&sim, 0, sizeof(sim));
     if (!world_open(&sim.w, scn)) return -1;
     if (!aircraft_load(&sim.ac, acf)) return -2;
@@ -579,13 +580,17 @@ static void view_part_a(int split)
     view_world_step(&sim.view, &sim.cam, split ? total / 100 * VIEW_SPLIT : 0x7FFFFFFFL);
 }
 
+/* tren (0..256, 256 = fijo o extendido) y motores en marcha (bit i = motor i: se ve el disco de la helice en vez de la pala) */
+static int model_gear(void) { return sim.ac.retract ? (int)(sim.f.gear_pos >> 8) : 256; }
+static int model_props(void) { return (sim.f.e[0].running ? 1 : 0) | (sim.f.e[1].running ? 2 : 0); }
+
 static void view_part_b(void)
 {
     view_world_step(&sim.view, &sim.cam, 0x7FFFFFFFL);
     view_clouds(&sim.view, &sim.cam, 1);
     if (view_mode_a != VIEW_COCKPIT)
         view_model(&sim.view, &sim.cam, &sim.ac.model, view_ax, view_ay, view_az, view_am,
-                   !(sim.ac.retract && sim.f.gear_pos <= 0));      /* tren recogido del todo: no se ve */
+                   model_gear(), model_props());
     if (sim.f.crash) {
         const char *m = crash_msg(sim.f.crash);
         gfx_rect(&sim.view, VIEW_CX - gfx_textw(m) / 2 - 4, 40, VIEW_CX + gfx_textw(m) / 2 + 4, 52, fill_tab[F_BLACK]);
@@ -635,7 +640,7 @@ int sim_vjob_step(u32 tick0)
             view_clouds(&sim.view, &sim.cam, 1);
             if (view_mode_a != VIEW_COCKPIT)
                 view_model(&sim.view, &sim.cam, &sim.ac.model, view_ax, view_ay, view_az, view_am,
-                           !(sim.ac.retract && sim.f.gear_pos <= 0));
+                           model_gear(), model_props());
             if (sim.f.crash) {
                 const char *m = crash_msg(sim.f.crash);
                 gfx_rect(&sim.view, VIEW_CX - gfx_textw(m) / 2 - 4, 40, VIEW_CX + gfx_textw(m) / 2 + 4, 52, fill_tab[F_BLACK]);
@@ -981,7 +986,7 @@ static char sv_list[SV_MAX][10];                  /* partidas del disco (pantall
 
 int sim_menu(char *acf, char *scn, int *hour)
 {
-    static const char *names[4] = { "planeador.acf", "mono.acf", "bimotor.acf", "reactor.acf" };
+    static const char *names[4] = { "planeador.acb", "mono.acb", "bimotor.acb", "reactor.acb" };
     static const char *desc[4] = { S_AC1, S_AC2, S_AC3, S_AC4 };
     static const char *scns[2] = { "demo.scn", "iberia.scn" };
     static const char *scnd[2] = { S_SCN1, S_SCN2 };

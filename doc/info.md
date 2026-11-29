@@ -38,7 +38,7 @@ src/        qfs.h fixmath.c tables.c(gen) gfx.c view3d.c world.c aircraft.c flig
             ql68k.s (fxmul, hspan, line, memcpy, xform3)   qdos68k.s (KEYROW, modo 4, reloj 50 Hz)
             platform_ql.c main_ql.c (QL)   platform_host.c (PC)
 tools/      cartas_svg.py cartas_pdf.py teclado_ql.py libro.sh dibujos_aviones.py panel_anotado.py gentables.py mkscen.py mkaviones.py qlscr2png.py iberia.py mapa_scn.py cartas.py cartas_a5.py procdesign.py
-data/       demo.txt, iberia.txt (escenarios fuente)  planeador/mono/bimotor/reactor.acf
+data/       demo.txt, iberia.txt (escenarios fuente)  planeador/mono/bimotor/reactor.acf (texto) y .acb (binario, tools/acf2acb.c)
             planeador/mono/bimotor/reactor.src (fondo del panel de cada avion: volcado crudo de las filas 98 a 255 (20 KB); lo genera tools/mkpanel.c)
 tests/      hosttest.c iberiatest.c
 doc/libro/  manual.md (fuente del libro), metadata.yaml, header.tex, cover.tex, aviso.lua, img/
@@ -60,7 +60,7 @@ make -f Makefile.pc cartas-pdf   # paso 2: agrupa los SVG en doc/AFS_*.pdf y mon
                                  #   si existe doc/svg-manual/<carta>.svg (retoque a mano) se usa en lugar del de doc/svg
 make -f Makefile.pc cartas       # los dos pasos (necesita reportlab, shapely, poppler e inkscape:
                                  #   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)
-make -f Makefile.pc disco    # build/disco: demo_scn, iberia_scn, mono_acf, ...
+make -f Makefile.pc disco    # build/disco: demo_scn, iberia_scn, mono_acb, ...
 make -f Makefile.pc libro    # manual de instrucciones A5: doc/AFS_Manual_A5.pdf (pandoc + XeLaTeX)
 # en el QL: arrancar el .img/.win (boot fija D$ y lanza EXEC_W <unidad>_qfs)
 ```
@@ -75,7 +75,7 @@ make -f Makefile.pc libro    # manual de instrucciones A5: doc/AFS_Manual_A5.pdf
 | Pulsaciones que llegan a la consola/BASIC | platform_ql.c | vaciar la cola o ventana propia (como en Elite) |
 | Reloj de 50 Hz y salida limpia (MT.RPOLL) | qdos68k.s | salir con ESC y con error |
 | PIA QSound $C2000 y reloj del PSG | platform_ql.c, sound.h | oír motor/avisos; ajustar PSG_CLOCK_HZ; detectar base por SV.AYJMP |
-| Lectura de flp1_demo_scn y *_acf | world.c, aircraft.c | arranque desde el menú |
+| Lectura de flp1_demo_scn y *_acb | world.c, aircraft.c | arranque desde el menú |
 | Cuadros por segundo | sim.c | añadir contador a la línea de estado |
 | ROM Minerva | todo | probar como en Elite |
 | Iberia: RAM con 49 teselas y 40 km de visibilidad | world.c, sim.c | memoria libre y cuadros/s sobre Madrid |

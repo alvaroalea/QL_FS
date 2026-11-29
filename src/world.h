@@ -35,6 +35,10 @@
 #define FA_LCOL(a)   (((a) >> 4) & 3)
 #define FA_OUTLINE   0x40
 #define FA_NOFILL    0x80
+/* atributos del avion exterior (ver view3d.h): caben en los bits que dejan libres los segmentos (color 0..3) y los poligonos sin relleno */
+#define MA_PROP      0x04
+#define MA_ENG1      0x08
+#define MA_GEAR      0x20
 
 typedef struct {
     u8  type, flags, lod, vshift;   /* lod: distancia maxima en unidades de 256 m */

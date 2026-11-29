@@ -10,7 +10,7 @@ int main(void)
     Tile *tl[TILE_CACHE];
     static Obj *cand[40];
     char acf[64];
-    plat_path(acf, "mono.acf");
+    plat_path(acf, "mono.acb");
     if (sim_init("build/iberia.scn", acf, 12)) { printf("no carga\n"); return 1; }
     a = 0;
     for (t = 0; t < sim.w.napt && nobj < 40; t++) {

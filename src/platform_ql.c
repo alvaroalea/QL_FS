@@ -141,7 +141,7 @@ long plat_free_kb(void)
     return kb;
 }
 
-/* "mono.acf" -> "flp1_mono_acf" */
+/* "mono.acb" -> "flp1_mono_acb" */
 void plat_path(char *out, const char *name)
 {
     int n;

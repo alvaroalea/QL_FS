@@ -16,7 +16,7 @@ int main(void)
     sim_menu(acf, scn, &hour);
     host_key(KEY_ENTER, 0);
     host_dump("build/shots/fig_menu.scr");
-    plat_path(acf, "bimotor.acf");
+    plat_path(acf, "bimotor.acb");
     plat_path(scn, "iberia.scn");
     if (sim_init(scn, acf, 12)) { printf("no carga\n"); return 1; }
     for (i = 0; i < PANEL_PARTS; i++) sim_render();

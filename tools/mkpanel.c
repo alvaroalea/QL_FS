@@ -1,5 +1,5 @@
 /* mkpanel.c - genera el fondo del panel de cada avion: volcado crudo de los 32 KB de pantalla (modo 4 del QL).
- *   build/mkpanel data/mono.acf [data/bimotor.acf ...]   ->   data/mono.src ...
+ *   build/mkpanel data/mono.acb [data/bimotor.acb ...]   ->   data/mono.src ...
  * Se compila con Makefile.pc (make -f Makefile.pc data/mono.src) */
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +16,7 @@ int main(int argc, char **argv)
     int i, n, bad = 0;
     for (i = 1; i < argc; i++) {
         n = (int)strlen(argv[i]);
-        if (n < 4 || strcmp(argv[i] + n - 4, ".acf") || !aircraft_load(&ac, argv[i])) {
+        if (n < 4 || strcmp(argv[i] + n - 4, ".acb") || !aircraft_load(&ac, argv[i])) {
             fprintf(stderr, "mkpanel: no se puede leer %s\n", argv[i]);
             bad = 1;
             continue;

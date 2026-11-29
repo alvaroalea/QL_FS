@@ -16,7 +16,7 @@ typedef struct {
     int fps10, lps10, pps10;   /* vistas 3D, cuadros de simulacion y vueltas del panel por segundo x10; -1 midiendo, -2 oculto */
 } PanelInfo;
 
-/* acf: ruta del fichero del avion; el fondo del panel se carga de su gemelo .src (volcado crudo de 32 KB de la pantalla) */
+/* acf: ruta del fichero del avion; el fondo del panel se carga de su gemelo .src (el avion es el .acb) (volcado crudo de 32 KB de la pantalla) */
 /* el .src guarda solo las filas PANEL_SRC_Y0..255 de la pantalla (las de arriba son de la vista 3D y estan a cero): 20 KB en vez de 32 */
 #define PANEL_SRC_Y0 (PANEL_Y0 - 2)
 #define PANEL_SRC_BYTES ((long)(SCR_H - PANEL_SRC_Y0) * SCR_STRIDE)

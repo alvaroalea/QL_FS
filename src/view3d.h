@@ -26,8 +26,8 @@ typedef struct {
 } Camera;
 
 typedef struct {
-    int nv, nf;              /* nf incluye las ngear ultimas, que son el tren (segmentos) */
-    int ngear;
+    int nv, nf;
+    int ngear;               /* informativo: segmentos de tren (atributo MA_GEAR) */
     s16 *v;                  /* 1/8 m, ejes del avion: x dcha, y arriba, z adelante */
     u8  *f;
     int fbytes;
@@ -58,9 +58,13 @@ int  view_gather_step(const Camera *c, int n);
 s32  view_sort_step(int n);
 extern int view_wire;                                /* 1 = solo alambre */
 int  view_world_step(Surface *s, const Camera *c, s32 budget);   /* 1 si no quedan objetos */
-/* avion exterior: posicion Q8, matriz de actitud (filas derecha/arriba/adelante); gear = 0 oculta el tren */
+/* Atributos especiales de las caras del avion exterior (los pone acf2acb desde las lineas T y H del .acf):
+ *   segmento con MA_GEAR: pata del tren (i0 = anclaje, i1 = rueda); se recoge acortandose hacia el anclaje
+ *   segmento con MA_PROP: pala de la helice (motor parado); bit MA_ENG1 = motor 1
+ *   poligono NOFILL con MA_PROP: disco de la helice (octogono, motor en marcha)
+ * view_model(): gear = 0..256 (posicion del tren, 0 = no se ve); props = mascara de motores en marcha (bit 0 = motor 0) */
 void view_model(Surface *s, const Camera *c, const Model *mdl,
-                s32 ax, s32 ay, s32 az, const s16 *am, int gear);
+                s32 ax, s32 ay, s32 az, const s16 *am, int gear, int props);
 
 /* nucleo: 3x3 Q14 sobre n vertices s16 -> s32 (C o ensamblador) */
 void xform3(const s16 *m, const s16 *in, s32 *out, int n);

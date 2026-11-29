@@ -1047,7 +1047,7 @@ void view_clouds(Surface *s, const Camera *c, int after)
 
 /* ------------------------------------------------ avion en vista exterior */
 void view_model(Surface *s, const Camera *c, const Model *mdl,
-                s32 ax, s32 ay, s32 az, const s16 *am, int gear)
+                s32 ax, s32 ay, s32 az, const s16 *am, int gear, int props)
 {
     s16 C[9], base16[3];
     s32 base[3], key[64];
@@ -1066,15 +1066,21 @@ void view_model(Surface *s, const Camera *c, const Model *mdl,
     xform3(C, v, vw, n);
     for (i = 0; i < n; i++) { vw[i * 3] += base[0]; vw[i * 3 + 1] += base[1]; vw[i * 3 + 2] += base[2]; }
     near_z = 4;
-    proj_all(vw, n, near_z, c->fx, c->fy, pxy, pfront);
-    /* caras ordenadas por profundidad media (pintor), sin ocultacion */
-    f = mdl->f; nf = MIN(mdl->nf - (gear ? 0 : mdl->ngear), 64);
-    for (i = 0; i < nf; i++) {
-        fp[i] = f;
-        key[i] = face_key(f);
-        order[i] = i;
-        f += 2 + f[0];
+    /* caras ordenadas por profundidad media (pintor), sin ocultacion; el tren, las palas y los discos se filtran segun el estado */
+    f = mdl->f; nf = 0;
+    for (i = 0; i < mdl->nf && nf < 64; i++, f += 2 + f[0]) {
+        int a = f[1], k = f[0];
+        if (k == 2) {
+            if (a & MA_GEAR) {
+                s32 *t, *r;
+                if (gear <= 0) continue;
+                t = vw + f[2] * 3; r = vw + f[3] * 3;       /* la rueda sube hacia el anclaje al recoger */
+                if (gear < 256) for (j = 0; j < 3; j++) r[j] = t[j] + (((r[j] - t[j]) * gear) >> 8);
+            } else if ((a & MA_PROP) && ((props >> ((a & MA_ENG1) ? 1 : 0)) & 1)) continue;
+        } else if ((a & FA_NOFILL) && (a & MA_PROP) && !((props >> ((a & MA_ENG1) ? 1 : 0)) & 1)) continue;
+        fp[nf] = f; key[nf] = face_key(f); order[nf] = nf; nf++;
     }
+    proj_all(vw, n, near_z, c->fx, c->fy, pxy, pfront);
     for (i = 1; i < nf; i++) {
         to = order[i]; j = i - 1;
         while (j >= 0 && key[order[j]] < key[to]) { order[j + 1] = order[j]; j--; }

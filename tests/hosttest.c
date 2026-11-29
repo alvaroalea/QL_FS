@@ -60,7 +60,7 @@ int main(void)
     double dist;
 
     printf("== MONOMOTOR ==\n");
-    plat_path(acf, "mono.acf");
+    plat_path(acf, "mono.acb");
     if (sim_init("build/demo.scn", acf, 12)) { printf("no carga\n"); return 1; }
     printf("escenario '%s': %d navaids, %d aeropuertos\n", sim.w.name, sim.w.nnav, sim.w.napt);
     frames(8, 4);
@@ -150,7 +150,7 @@ int main(void)
     /* reactor */
     printf("== REACTOR ==\n");
     world_close(&sim.w);
-    plat_path(acf, "reactor.acf");
+    plat_path(acf, "reactor.acb");
     if (sim_init("build/demo.scn", acf, 16)) { printf("no carga\n"); return 1; }
     sim.f.thr[0] = sim.f.thr[1] = FX_ONE; sim.f.flaps = 1; sim.f.flap_pos = FX_ONE / 2;
     x0 = sim.f.x; y0 = sim.f.y;
@@ -172,7 +172,7 @@ int main(void)
     /* bimotor: fallo de un motor */
     printf("== BIMOTOR ==\n");
     world_close(&sim.w);
-    plat_path(acf, "bimotor.acf");
+    plat_path(acf, "bimotor.acb");
     if (sim_init("build/demo.scn", acf, 12)) { printf("no carga\n"); return 1; }
     sim.f.thr[0] = sim.f.thr[1] = FX_ONE;
     for (i = 0; i < 25 * 60 && sim.f.on_ground; i++) {
@@ -193,7 +193,7 @@ int main(void)
     /* planeador */
     printf("== PLANEADOR ==\n");
     world_close(&sim.w);
-    plat_path(acf, "planeador.acf");
+    plat_path(acf, "planeador.acb");
     if (sim_init("build/demo.scn", acf, 12)) { printf("no carga\n"); return 1; }
     flight_place(&sim.f, -2000, -2000, 1400, 8192, 26, 0);
     for (i = 0; i < 25 * 60; i++) flight_step(&sim.f, &sim.w);

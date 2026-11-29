@@ -6,10 +6,10 @@
 - La helice dibujar el palito solo si motor parado, con motor en marcha dibujar un circulo (o un octogono)
 
 ## Coste gordo
-- Luces strobe en avion
+- Luces strobe en avion ¿merece la pena?
 
 # Bugs
-- A veces los poligonos hacen cosas raras
+- (probablemente solucionado) A veces los poligonos hacen cosas raras
 
 # Realizados
 - (hecho) Guardar/Cargar partida, Continuar vuelo, doble barra T/P/M en bimotores, teclas de flaps invertidas, salida aterrizando.

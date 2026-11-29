@@ -342,7 +342,7 @@ void prof_run(void)
         return;
     }
 #endif
-    plat_path(acf, PROF_SCENE == 4 ? "reactor.acf" : "mono.acf");
+    plat_path(acf, PROF_SCENE == 4 ? "reactor.acb" : "mono.acb");
     plat_path(scn, "iberia.scn");
     if (sim_init(scn, acf, PROF_SCENE == 3 ? 22 : 12)) return;
     ap = &sim.w.apt[0];

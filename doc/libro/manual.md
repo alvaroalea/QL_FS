@@ -25,7 +25,7 @@ El juego se entrega en dos imágenes con el mismo contenido: `afs.img` (disquete
 | `afs` | El simulador (ejecutable, 102 KB). |
 | `iberia_scn` | Escenario Península Ibérica (450 KB). |
 | `demo_scn` | Escenario de prueba «Valle del QL» (19 KB). |
-| `planeador_acf`, `mono_acf`, `bimotor_acf`, `reactor_acf` | Los cuatro aviones. Son ficheros de texto que se pueden editar. |
+| `planeador_acb`, `mono_acb`, `bimotor_acb`, `reactor_acb` | Los cuatro aviones (binarios, compilados de los `.acf` de texto del código fuente). |
 | `planeador_src`, `mono_src`, `bimotor_src`, `reactor_src` | Fondo del panel de cada avión (formato RAW de de pantalla. |
 | `<nombre>_sav` | Partidas guardadas con **G** en el menú, una por nombre (aparecen al guardar). |
 
@@ -73,7 +73,7 @@ Cambia `flp1_` por tu unidad en las líneas 110 y 130.
 | Síntoma | Causa probable |
 |:-------------------------|:---------------------------------------------|
 | «NO SE PUEDE ABRIR EL ESCENARIO» | Falta `iberia_scn` o `demo_scn` en la unidad indicada por `D$`. |
-| «NO SE PUEDE LEER EL AVIÓN» | Falta alguno de los ficheros `*_acf`. |
+| «NO SE PUEDE LEER EL AVIÓN» | Falta alguno de los ficheros `*_acb`. |
 | «FALTA EL FICHERO DEL PANEL (.SRC)» | Falta el `*_src` del avión elegido: el panel sale en negro. |
 | «NO SE PUDO GUARDAR / CARGAR LA PARTIDA» | Disco lleno o protegido contra escritura; o la partida elegida es de otra máquina o versión. |
 | El QL se queda en blanco al ejecutar | Revisa que la línea 130 del `boot` apunte a la unidad correcta. |
@@ -205,7 +205,7 @@ Las opciones del menú no se cambian en vuelo, pero sí estas:
 
 # Los aviones {#cap-aviones}
 
-El simulador incluye cuatro aviones. Sus datos están en ficheros de texto (`*_acf`), así que se pueden retocar o añadir otros: basta con copiar uno y cambiar los valores.
+El simulador incluye cuatro aviones. Sus datos están en ficheros de texto (`data/*.acf`) que `make` compila a `*_acb`, así que se pueden retocar o añadir otros: basta con copiar uno, cambiar los valores y volver a ejecutar `make`.
 
 ## Resumen
 

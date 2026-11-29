@@ -1,4 +1,4 @@
-/* aircraft.h - definicion de avion cargada de disco (fichero de texto .ACF)
+/* aircraft.h - definicion de avion cargada de disco (fichero binario .ACB, compilado desde el .acf de texto por tools/acf2acb)
  * Todos los valores numericos se guardan en Q16 (salvo que se indique). */
 #ifndef AIRCRAFT_H
 #define AIRCRAFT_H
@@ -47,5 +47,9 @@ typedef struct {
     Model model;
 } AircraftDef;
 
+#define ACB_MAGIC "ACB1"
+#define ACB_NS 43      /* enteros de 32 bits de la cabecera del .acb */
+
 int aircraft_load(AircraftDef *a, const char *fname);
+void aircraft_free(AircraftDef *a);   /* libera el modelo; sim_init lo llama antes de cada vuelo (el AircraftDef debe estar a cero o cargado) */
 #endif

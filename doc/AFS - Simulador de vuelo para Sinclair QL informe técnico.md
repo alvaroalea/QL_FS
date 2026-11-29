@@ -31,7 +31,7 @@ Todas las decisiones salen de dos límites: el 68008 no tiene coma flotante ni m
 | Precisión 3D | Cada objeto elige su unidad (1/8 m, 1/4 m... según distancia) para que todo quepa en 16 bits y se pueda usar MULS |
 | Física | Paso fijo a 25 Hz contado por una tarea de sondeo de 50 Hz; el dibujo va tan rápido como pueda |
 | Motores | Ninguno (planeador), pistón con gas, mezcla y paso (fijo o de velocidad constante), reactor con N1 y retardo; 1 o 2 motores con empuje asimétrico |
-| Datos | Escenarios (.SCN binario por teselas) y aviones (.ACF de texto editable) se cargan de disco |
+| Datos | Escenarios (.SCN binario por teselas) y aviones (.ACB binario, compilado del .ACF de texto editable) se cargan de disco |
 | Lenguaje | C89 para c68/XTC68 (`qcc`) y ensamblador as68, como en tu port de Elite |
 | Sonido | PSG en la QSound 2+: canal A motor, B ruido (viento/reactor), C avisos (pérdida, tren, balizas, ATC) |
 
@@ -96,7 +96,7 @@ El código se reparte en 14 módulos C y 2 de ensamblador: todo el núcleo es po
 | `gfx.c` / `ql68k.s` | Primitivas modo 4: tramos, líneas, polígonos con recorte, elipses, texto, copias |
 | `view3d.c` | Cámara, matriz de actitud, cielo/horizonte, descarte, recorte en el plano cercano, objetos, luces, avión exterior |
 | `world.c` | Lector .SCN: cabecera, radioayudas, aeropuertos, caché LRU de teselas, colisiones |
-| `aircraft.c` | Lector .ACF: aerodinámica, motores, marcas del ASI, modelo 3D |
+| `aircraft.c` | Cargador del .ACB (el .ACF se compila en el PC con `tools/acf2acb.c`): aerodinámica, motores, marcas del ASI, modelo 3D |
 | `flight.c` | Modelo de vuelo y motores, suelo, choques |
 | `nav.c` | VOR, ILS (LOC + senda), DME, ADF, balizas |
 | `atc.c` | ATIS, torre, fases del vuelo, teletipo |
@@ -115,7 +115,7 @@ El reloj de 50 Hz (tarea de sondeo de QDOS) marca cuántos pasos de física toca
 
 ## Formatos de escenario y avión
 
-Los escenarios se escriben en texto y se compilan en el PC a un binario por teselas; los aviones son texto que el QL lee directamente.
+Los escenarios se escriben en texto y se compilan en el PC a un binario por teselas; los aviones se escriben en texto (`.acf`) y `tools/acf2acb` los compila a un binario `.acb` que el QL lee sin analizar texto (ahorra unos 4,4 KB de código y RAM).
 
 **Escenario fuente (`data/demo.txt`)** — una orden por línea, metros y grados:
 
@@ -141,7 +141,7 @@ Otras órdenes: `NDB`, `TORRE`, `HANGAR`, `EDIFICIO`, `CARRETERA`, `RIO`, `LAGO`
 
 Tipos de objeto: suelo (pistas, lagos, campos), polilíneas (carreteras, ríos), sólidos con ocultación y orden de caras (edificios, montañas) y luces. Banderas: colisión, agua (SPLASH!), visible de noche, montaña, ordenar caras. En el QL los vértices se usan en su sitio, sin copiarlos. Las luces rectas de paso constante (bordes de pista, aproximación, calles de rodaje y de ciudad) se guardan como filas (bandera `OF_ROWS`: dos vértices y el número de luces; el motor interpola al dibujar), y los sólidos llevan una versión lejana de solo techos (`nvf`, `nff` en la cabecera de 22 bytes del objeto). Detalles y medidas en `doc/optimizacion.md`.
 
-**Avión `.ACF`** — texto `CLAVE = valor`, decimales sin coma flotante:
+**Avión `.ACF`** (fuente; el juego lee el `.ACB` compilado) — texto `CLAVE = valor`, decimales sin coma flotante:
 
 ```
 NOMBRE = BIMOTOR 2X300HP
@@ -352,7 +352,7 @@ El código C compila sin avisos en C89 estricto (`-std=c89 -pedantic -Wall -Wext
 Cómo seguir con el código:
 
 1. `make` en el PC: genera tablas, escenario y aviones, ejecuta las pruebas y deja las capturas en `build/shots`.
-2. `make disco`: deja en `build/disco` los ficheros con nombre QDOS (`demo_scn`, `mono_acf`...).
+2. `make disco`: deja en `build/disco` los ficheros con nombre QDOS (`demo_scn`, `mono_acb`...).
 3. `make SOLO_C=1` y luego sin `SOLO_C`: ejecutable `build/afs`.
 4. En el QL: `EXEC flp1_afs` (o `EX flp1_afs;"win1_"` si los datos están en otro dispositivo).
 
