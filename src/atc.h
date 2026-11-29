@@ -6,7 +6,7 @@
 #include "flight.h"
 #include "nav.h"
 
-#define ATC_TEXT 200
+#define ATC_TEXT 280
 
 typedef struct {
     const Airport *apt;      /* aeropuerto sintonizado */
@@ -18,6 +18,7 @@ typedef struct {
     const Airport *rwy_apt;  /* aeropuerto al que pertenece 'rwy' (la pista en uso solo cambia con histeresis) */
     char letter;             /* letra ATIS */
     int  w_deg, w_kt, w_rwy, w_slot;   /* ultimo viento, pista y bloque de 10 min que anuncio el ATIS (letra nueva si cambian) */
+    int  w_sky, w_ceil, w_vis;   /* ultimo cielo (WX_*), techo (centenas de pies) y visibilidad (km) anunciados */
     int  new_msg;            /* para el pitido */
 } Atc;
 

@@ -16,10 +16,13 @@ typedef struct {
     s16 fx, fy;              /* focales en pixeles (fy = fx*2/3: pixel del QL) */
     int light;
     s32 ground;              /* Q8 m: cota del suelo bajo la camara */
-    s16 cloud_base, cloud_top;   /* m, 0 = sin nubes */
+    s16 cloud_base, cloud_top;   /* capa continua (OVC): m, 0 = no hay */
     s32 vis;                 /* visibilidad m */
     u16 lst;                 /* tiempo sidereo local, BAM16 (la hora da el giro del cielo) */
-    s16 star_lim;            /* (magnitud limite + 1) * 10; 0 = sin estrellas */
+    s16 star_lim;            /* (magnitud limite + 1) * 10; 0 = sin estrellas (lo pone sky_light) */
+    s16 lat;                 /* latitud BAM16 de la fila de teselas del avion (con lst fija el cielo: estrellas, sol y luna) */
+    s16 sct_base, sct_top;   /* nubes dispersas (SCT): altura de la capa en m, 0 = no hay */
+    u32 cseed;               /* semilla que reparte los parches de nubes dispersas */
 } Camera;
 
 typedef struct {
@@ -41,6 +44,12 @@ void cam_zoom(Camera *c, int z256);  /* 256 = normal */
 
 void view_sky(Surface *s, const Camera *c);
 void view_stars(Surface *s, const Camera *c);   /* las pinta view_sky de noche y al anochecer */
+/* pone c->light y c->star_lim segun la altura del sol (que sale de c->lst y c->lat): dia, crepusculo rojo mientras el sol esta sobre el
+ * horizonte y noche cuando se oculta del todo; view_sky pinta despues el sol y la luna */
+void sky_light(Camera *c);
+/* nubes dispersas (parches planos a la altura de la capa): con after = 0 se pintan tras el cielo (el avion esta bajo la capa), con
+ * after = 1 tras el mundo (el avion esta dentro o encima y las nubes tapan el suelo) */
+void view_clouds(Surface *s, const Camera *c, int after);
 void view_world(Surface *s, const Camera *c, World *w);
 /* la misma vista partida: begin reune y ordena (devuelve el coste total), step dibuja objetos hasta gastar el presupuesto */
 s32  view_world_begin(const Camera *c, World *w);

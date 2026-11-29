@@ -63,6 +63,7 @@ static void read_keys(int full)
     for (r = 0; r < 8; r++) scan_row(r);
 }
 
+int sim_start_min;                       /* minutos de la hora de salida (los pone sim_menu; sim_init los suma a la hora) */
 int sim_start_apt, sim_start_mode, sim_start_rwy, sim_start_pt;   /* los fija sim_menu: aeropuerto, tipo de salida (START_*), pista/cabecera y punto de la senda */
 int sim_restore;                         /* 1: sim_init restaura el vuelo guardado (snap) tras colocar el avion */
 
@@ -140,6 +141,14 @@ static void sim_wind_refresh(int force)
     if (!force && slot == sim.wslot && ABS(x - sim.wx) < 5000L && ABS(y - sim.wy) < 5000L) return;
     sim.wslot = slot; sim.wx = x; sim.wy = y;
     wind_at(&sim.w, sim.w.wind_seed, sim.clock, x, y, f->z >> 8, &f->wind_e, &f->wind_n);
+    /* nubes y visibilidad: del mismo campo; la capa continua (OVC) la pinta el cielo y la dispersa (SCT) view_clouds */
+    wx_at(&sim.w, sim.w.wind_seed, sim.clock, x, y, &sim.sky);
+    sim.cam.vis = sim.sky.vis;
+    sim.cam.cloud_base = sim.sky.cover == WX_OVC ? sim.sky.base : 0;
+    sim.cam.cloud_top = sim.sky.cover == WX_OVC ? sim.sky.top : 0;
+    sim.cam.sct_base = sim.sky.cover == WX_SCT ? sim.sky.base : 0;
+    sim.cam.sct_top = sim.sky.cover == WX_SCT ? sim.sky.top : 0;
+    sim.cam.cseed = sim.w.wind_seed;
 }
 
 void sim_reset(void)
@@ -322,7 +331,7 @@ int sim_init(const char *scn, const char *acf, int hour)
     sim.zoom = 256;
     sim.map_lvl = 1;
     sim.cam.vis = sim.w.vis_km ? (s32)sim.w.vis_km * 1000L : 24000L;
-    sim.clock = (u32)hour * 3600UL;
+    sim.clock = (u32)hour * 3600UL + (u32)sim_start_min * 60UL;
     sim.start_apt = (sim_start_apt >= 0 && sim_start_apt < sim.w.napt) ? sim_start_apt : 0;
     sim.start_mode = sim_start_mode;
     sim.start_rwy = sim_start_rwy;
@@ -444,6 +453,9 @@ static void cam_look_pitch(Camera *c, u16 off)                /* gira la camara 
     }
 }
 
+#define LAT_ORG_BAM   7282     /* latitud de y = 0 en el escenario iberico: 40 grados */
+#define LAT_M_PER_BAM 304L     /* metros por BAM16 de latitud (110,57 km por grado x escala 0,5 / 182 BAM por grado); con ESCALA=1.0 serian 152 */
+
 static void setup_camera(s16 *am)
 {
     Flight *f = &sim.f;
@@ -452,11 +464,18 @@ static void setup_camera(s16 *am)
     s16 p = (s16)fxmul(f->the, RAD2BAM), b = (s16)fxmul(f->phi, RAD2BAM);
     s32 sh = isin(h), ch = icos(h), dx, dy, dz, d;
     int z = sim.zoom;
-    u32 hr = (sim.clock / 3600UL) % 24;
+    World *w = &sim.w;
+    s32 yc, lat;
     attitude_matrix(h, p, b, am);
-    c->light = (hr < 6 || hr >= 21) ? LIGHT_NIGHT : ((hr < 7 || hr >= 19) ? LIGHT_DUSK : LIGHT_DAY);
-    c->star_lim = (s16)(c->light == LIGHT_NIGHT ? 99 : (hr == 19 ? 18 : (c->light == LIGHT_DUSK ? 27 : 0)));   /* magnitudes: todas / <=0,8 / <=1,7 */
-    c->lst = (u16)((((sim.clock + 86400UL - 23940UL) % 86400UL) * 512UL) / 675UL);   /* tiempo sidereo local: hora - 6,65 h (mediados de julio, Madrid) */
+    /* cielo: solo depende de la hora y de la fila de teselas (la latitud sale del centro de la fila, 40 grados en y = 0 y 55,3 km por grado a
+     * escala 0,5 del escenario iberico), no de la longitud ni de la posicion exacta; el reloj es la hora local de verano (UTC+2).
+     * Tiempo sidereo local a mediados de agosto en Madrid: hora - 4,63 h (era mediados de julio: hora - 6,65 h) */
+    yc = (f->y >> 8) - w->org_y;
+    yc = ((yc >> w->tile_log2) << w->tile_log2) + (1L << w->tile_log2 >> 1) + w->org_y;
+    lat = LAT_ORG_BAM + yc / LAT_M_PER_BAM;
+    c->lat = (s16)CLAMP(lat, -16000, 16000);
+    c->lst = (u16)((((sim.clock + 69720UL) % 86400UL) * 512UL) / 675UL);
+    sky_light(c);                                  /* luz y estrellas segun la altura del sol */
     c->ground = (s32)world_ground(&sim.w, f->x >> 8, f->y >> 8) << 8;
     switch (sim.view_mode) {
     case VIEW_COCKPIT:
@@ -555,6 +574,7 @@ static void view_part_a(int split)
     view_ax = sim.f.x; view_ay = sim.f.y; view_az = sim.f.z - (sim.ac.gear_h >> 8);
     view_mode_a = sim.view_mode;
     view_sky(&sim.view, &sim.cam);
+    view_clouds(&sim.view, &sim.cam, 0);
     total = view_world_begin(&sim.cam, &sim.w);
     view_world_step(&sim.view, &sim.cam, split ? total / 100 * VIEW_SPLIT : 0x7FFFFFFFL);
 }
@@ -562,6 +582,7 @@ static void view_part_a(int split)
 static void view_part_b(void)
 {
     view_world_step(&sim.view, &sim.cam, 0x7FFFFFFFL);
+    view_clouds(&sim.view, &sim.cam, 1);
     if (view_mode_a != VIEW_COCKPIT)
         view_model(&sim.view, &sim.cam, &sim.ac.model, view_ax, view_ay, view_az, view_am,
                    !(sim.ac.retract && sim.f.gear_pos <= 0));      /* tren recogido del todo: no se ve */
@@ -594,7 +615,7 @@ int sim_vjob_step(u32 tick0)
             view_ax = sim.f.x; view_ay = sim.f.y; view_az = sim.f.z - (sim.ac.gear_h >> 8);
             view_mode_a = sim.view_mode;
             view_wire = sim_vjob_wire;
-            if (view_wire) gfx_clear(&sim.view, fill_tab[F_BLACK]); else view_sky(&sim.view, &sim.cam);
+            if (view_wire) gfx_clear(&sim.view, fill_tab[F_BLACK]); else { view_sky(&sim.view, &sim.cam); view_clouds(&sim.view, &sim.cam, 0); }
             HOLD_ON();                            /* world_tiles_near reorganiza la cache de teselas que lee la fisica */
             view_begin_init(&sim.cam, &sim.w);
             HOLD_OFF();
@@ -611,6 +632,7 @@ int sim_vjob_step(u32 tick0)
             if (view_world_step(&sim.view, &sim.cam, 1)) vj_state = 4;
             break;
         case 4:
+            view_clouds(&sim.view, &sim.cam, 1);
             if (view_mode_a != VIEW_COCKPIT)
                 view_model(&sim.view, &sim.cam, &sim.ac.model, view_ax, view_ay, view_az, view_am,
                            !(sim.ac.retract && sim.f.gear_pos <= 0));
@@ -949,6 +971,14 @@ static const char ch_chr[37] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 #define SV_ROWS 12
 static char sv_list[SV_MAX][10];                  /* partidas del disco (pantalla de cargar) */
 
+#define L_AC 1                 /* lineas del menu principal que se repintan por separado */
+#define L_HOUR 2
+#define L_SCN 4
+#define L_APT 8
+#define L_MODE 16
+#define L_RWY 32
+#define L_ALL 63
+
 int sim_menu(char *acf, char *scn, int *hour)
 {
     static const char *names[4] = { "planeador.acf", "mono.acf", "bimotor.acf", "reactor.acf" };
@@ -960,7 +990,10 @@ int sim_menu(char *acf, char *scn, int *hour)
     static int esc = 1, apt = 0, mode = START_RWY, rwy = 0, pt = 0, sel = 1;   /* se recuerdan al volver al menu */
     const char *msg = "";
     Surface s;
-    int i, k, done = 0, dirty = 1, o_sel, o_hour, o_esc, o_apt, o_mode, o_rwy, o_pt, n;
+    int i, k, done = 0, dirty = 1, o_sel, o_hour, o_tmin, o_esc, o_apt, o_mode, o_rwy, o_pt, n;
+    int was_ed, ln = 0;                                                     /* lineas del menu que hay que repintar (L_*): solo se reescribe lo que cambia */
+    int tmin = 0, tedit = 0, tlen = 0;                              /* minutos de la hora y escritura de la hora (tlen cifras en tbuf) */
+    char tbuf[5];
     int dlg = 0, ld = 0, sv_len = 0, nlist = 0, lsel = 0, ltop = 0;   /* dlg: 0 menu, 1 lista y nombre (ld: 1 = cargar), 2 sobreescribir? */
     const char *emsg = "";
     char sv_name[10];
@@ -973,6 +1006,7 @@ int sim_menu(char *acf, char *scn, int *hour)
     }
     if (mode == START_CONT && !sim_snap_ok) mode = START_RWY;
     *hour = sim.frames ? (int)((sim.clock / 3600UL) % 24) : 12;     /* tras un vuelo: la hora actual del simulador */
+    if (sim.frames) tmin = (int)((sim.clock / 60UL) % 60);
     menu_open(scns[esc]);
     if (apt >= mw.napt) apt = 0;
     while (!done) {
@@ -1025,12 +1059,29 @@ int sim_menu(char *acf, char *scn, int *hour)
             plat_frame();
             continue;
         }
-        o_sel = sel; o_hour = *hour; o_esc = esc; o_apt = apt; o_mode = mode; o_rwy = rwy; o_pt = pt;
+        o_sel = sel; o_hour = *hour; o_tmin = tmin; o_esc = esc; o_apt = apt; o_mode = mode; o_rwy = rwy; o_pt = pt;
+        was_ed = tedit;
+        if (tedit) {                                                /* escribiendo la hora: cifras, izquierda borra, ENTER acepta (1-2 cifras = horas; 3-4 = HMM o HHMM), ESC cancela */
+            for (k = 0; k < 10; k++)
+                if (hit(ch_key[26 + k]) && tlen < 4) { tbuf[tlen++] = ch_chr[26 + k]; tbuf[tlen] = 0; ln |= L_HOUR; }
+            if (hit(KEY_LEFT) && tlen > 0) { tbuf[--tlen] = 0; ln |= L_HOUR; }
+            if (hit(KEY_ESC)) { tedit = 0; ln |= L_HOUR; }
+            else if (hit(KEY_ENTER)) {
+                int hh = 0, mm = 0;
+                for (k = 0; k < tlen; k++) {                         /* HH, o HMM / HHMM: los dos ultimos son los minutos si hay 3 o 4 cifras */
+                    int dg = tbuf[k] - '0';
+                    if (tlen >= 3 && k >= tlen - 2) mm = mm * 10 + dg; else hh = hh * 10 + dg;
+                }
+                if (tlen > 0 && hh < 24 && mm < 60) { *hour = hh; tmin = mm; }
+                tedit = 0; ln |= L_HOUR;
+            }
+            if (!ln && !dirty) { plat_frame(); continue; }
+        } else {
         if (hit(KEY_1)) sel = 0;
         if (hit(KEY_2)) sel = 1;
         if (hit(KEY_3)) sel = 2;
         if (hit(KEY_4)) sel = 3;
-        if (hit(KEY_T)) *hour = (*hour + (down(KEY_SHIFT) ? 23 : 1)) % 24;
+        if (hit(KEY_T)) { tedit = 1; tlen = 0; tbuf[0] = 0; ln |= L_HOUR; }   /* se escribe la hora: HH:MM (las cifras se van metiendo por la derecha) */
         if (hit(KEY_E)) { esc ^= 1; apt = rwy = pt = 0; menu_open(scns[esc]); }
         if (hit(KEY_A) && mode != START_AIR && mode != START_CONT && mw.napt > 0) {
             apt = (apt + (down(KEY_SHIFT) ? mw.napt - 1 : 1)) % mw.napt; rwy = pt = 0;
@@ -1056,45 +1107,81 @@ int sim_menu(char *acf, char *scn, int *hour)
             dlg = 1; ld = 1; lsel = ltop = 0; sv_len = 0; sv_name[0] = 0; emsg = "";
             dirty = 1;
         }
+        }
         if (dlg) continue;                          /* se acaba de abrir guardar/cargar: dibujarlo ya (si no, el menu gasta el dirty y la pantalla no aparece hasta la siguiente tecla) */
-        if (hit(KEY_ENTER)) done = 1;
-        if (hit(KEY_ESC)) { world_close(&mw); return 0; }
-        if (sel != o_sel || *hour != o_hour || esc != o_esc || apt != o_apt || mode != o_mode || rwy != o_rwy || pt != o_pt) dirty = 1;
-        if (!dirty) { plat_frame(); continue; }     /* solo se redibuja al cambiar algo (sin parpadeo en el QL) */
+        if (!was_ed && hit(KEY_ENTER)) done = 1;            /* (con la hora a medio escribir, ENTER y ESC son de la hora) */
+        if (!was_ed && hit(KEY_ESC)) { world_close(&mw); return 0; }
+        if (sel != o_sel) ln |= L_AC;
+        if (*hour != o_hour || tmin != o_tmin) ln |= L_HOUR;
+        if (esc != o_esc) ln |= L_SCN | L_APT | L_RWY;
+        if (apt != o_apt) ln |= L_APT | L_RWY;
+        if (mode != o_mode) ln |= L_APT | L_MODE | L_RWY;
+        if (rwy != o_rwy || pt != o_pt) ln |= L_RWY;
+        if (dirty) ln = L_ALL;                      /* pantalla nueva: todo */
+        if (!ln) { plat_frame(); continue; }        /* solo se repinta la linea que cambia (sin parpadeo en el QL) */
+        if (dirty) {
+            gfx_clear(&s, fill_tab[F_BLACK]);
+            gfx_text(&s, 150, 20, S_MENU_TITLE, C_WHITE);
+            gfx_text(&s, 150, 30, S_MENU_RULE, C_RED);
+            gfx_text(&s, 150, 186, S_SAVE, sim_snap_ok ? C_WHITE : C_RED);
+            gfx_text(&s, 150, 198, S_LOAD, C_WHITE);
+            gfx_text(&s, 150, 216, S_GO, C_GREEN);
+            gfx_text(&s, 150, 228, S_NEXT_APT, C_RED);
+            if (msg[0]) gfx_text(&s, 150, 242, msg, C_GREEN);
+            if (plat_low_warn()) gfx_text(&s, 150, 249, S_SLOW_RAM, C_RED);
+        }
         dirty = 0;
-        gfx_clear(&s, fill_tab[F_BLACK]);
-        gfx_text(&s, 150, 20, S_MENU_TITLE, C_WHITE);
-        gfx_text(&s, 150, 30, S_MENU_RULE, C_RED);
-        for (i = 0; i < 4; i++) gfx_text(&s, 150, 60 + i * 12, desc[i], i == sel ? C_GREEN : C_WHITE);
-        u_cpy(b, S_HOUR, 40); u_catn(b, *hour, 2, '0', 40); u_cat(b, ":00", 40);
-        gfx_text(&s, 150, 120, b, C_WHITE);
-        gfx_text(&s, 150, 132, scnd[esc], C_WHITE);
-        if (mode != START_AIR && mode != START_CONT) {
-            u_cpy(b, S_AIRPORT, 64);
-            if (mw.napt > 0) { u_cat(b, mw.apt[apt].ident, 64); u_cat(b, " ", 64); u_cat(b, mw.apt[apt].name, 64); }
-            else u_cat(b, "---", 64);
-            gfx_text(&s, 150, 144, b, C_WHITE);
+        if (ln & L_AC)                              /* los avion cambian de color de uno en uno: solo el que deja de estar elegido y el nuevo */
+            for (i = 0; i < 4; i++)
+                if (ln == L_ALL || i == sel || i == o_sel) {
+                    gfx_rect(&s, 150, 60 + i * 12, 511, 66 + i * 12, fill_tab[F_BLACK]);
+                    gfx_text(&s, 150, 60 + i * 12, desc[i], i == sel ? C_GREEN : C_WHITE);
+                }
+        if (ln & L_HOUR) {
+            gfx_rect(&s, 150, 120, 511, 126, fill_tab[F_BLACK]);
+            u_cpy(b, S_HOUR, 40);
+            if (tedit) {                                  /* lo escrito hasta ahora, completado con subrayados: HH:MM */
+                char tt[6];
+                strcpy(tt, "__:__");
+                for (i = 0; i < tlen; i++) tt[i < 2 ? i : i + 1] = tbuf[i];
+                u_cat(b, tt, 40);
+            } else { u_catn(b, *hour, 2, '0', 40); u_cat(b, ":", 40); u_catn(b, tmin, 2, '0', 40); }
+            gfx_text(&s, 150, 120, b, C_WHITE);
         }
-        gfx_text(&s, 150, 156, mode == START_CONT ? S_START_CONT :
-                               mode == START_AIR ? S_START_AIR :
-                               mode == START_LAND ? S_START_LAND :
-                               (mode == START_RAMP ? S_START_RAMP : S_START_RWY), C_WHITE);
-        if ((mode == START_RWY || mode == START_LAND) && n > 0) {
-            const Runway *r = &mw.apt[apt].rwy[rwy];
-            int deg = (int)((((s32)r->hdg * 360L + 32768L) >> 16) % 360), num = (deg + 5) / 10 % 36;
-            u_cpy(b, mode == START_LAND ? S_FINAL : S_RUNWAY, 64);
-            if (mode == START_LAND) { u_cat(b, ptd[pt], 64); u_cat(b, S_RWY_WORD, 64); }
-            u_catn(b, num ? num : 36, 2, '0', 64);
-            u_cat(b, S_HDG_WORD, 64); u_catn(b, deg, 3, '0', 64);
-            if (mode == START_RWY) { u_cat(b, "  ", 64); u_catn(b, r->len, 4, ' ', 64); u_cat(b, S_METRES, 64); }
-            gfx_text(&s, 150, 168, b, C_WHITE);
+        if (ln & L_SCN) {
+            gfx_rect(&s, 150, 132, 511, 138, fill_tab[F_BLACK]);
+            gfx_text(&s, 150, 132, scnd[esc], C_WHITE);
         }
-        gfx_text(&s, 150, 186, S_SAVE, sim_snap_ok ? C_WHITE : C_RED);
-        gfx_text(&s, 150, 198, S_LOAD, C_WHITE);
-        gfx_text(&s, 150, 216, S_GO, C_GREEN);
-        gfx_text(&s, 150, 228, S_NEXT_APT, C_RED);
-        if (msg[0]) gfx_text(&s, 150, 242, msg, C_GREEN);
-        if (plat_low_warn()) gfx_text(&s, 150, 249, S_SLOW_RAM, C_RED);
+        if (ln & L_APT) {
+            gfx_rect(&s, 150, 144, 511, 150, fill_tab[F_BLACK]);
+            if (mode != START_AIR && mode != START_CONT) {
+                u_cpy(b, S_AIRPORT, 64);
+                if (mw.napt > 0) { u_cat(b, mw.apt[apt].ident, 64); u_cat(b, " ", 64); u_cat(b, mw.apt[apt].name, 64); }
+                else u_cat(b, "---", 64);
+                gfx_text(&s, 150, 144, b, C_WHITE);
+            }
+        }
+        if (ln & L_MODE) {
+            gfx_rect(&s, 150, 156, 511, 162, fill_tab[F_BLACK]);
+            gfx_text(&s, 150, 156, mode == START_CONT ? S_START_CONT :
+                                   mode == START_AIR ? S_START_AIR :
+                                   mode == START_LAND ? S_START_LAND :
+                                   (mode == START_RAMP ? S_START_RAMP : S_START_RWY), C_WHITE);
+        }
+        if (ln & L_RWY) {
+            gfx_rect(&s, 150, 168, 511, 174, fill_tab[F_BLACK]);
+            if ((mode == START_RWY || mode == START_LAND) && n > 0) {
+                const Runway *r = &mw.apt[apt].rwy[rwy];
+                int deg = (int)((((s32)r->hdg * 360L + 32768L) >> 16) % 360), num = (deg + 5) / 10 % 36;
+                u_cpy(b, mode == START_LAND ? S_FINAL : S_RUNWAY, 64);
+                if (mode == START_LAND) { u_cat(b, ptd[pt], 64); u_cat(b, S_RWY_WORD, 64); }
+                u_catn(b, num ? num : 36, 2, '0', 64);
+                u_cat(b, S_HDG_WORD, 64); u_catn(b, deg, 3, '0', 64);
+                if (mode == START_RWY) { u_cat(b, "  ", 64); u_catn(b, r->len, 4, ' ', 64); u_cat(b, S_METRES, 64); }
+                gfx_text(&s, 150, 168, b, C_WHITE);
+            }
+        }
+        ln = 0;
         plat_frame();
     }
     world_close(&mw);
@@ -1103,9 +1190,11 @@ int sim_menu(char *acf, char *scn, int *hour)
         sim_start_apt = sim_snap.start_apt; sim_start_mode = sim_snap.start_mode;
         sim_start_rwy = sim_snap.start_rwy; sim_start_pt = sim_snap.start_pt;
         sim_restore = sel == sim_snap.sel ? 1 : 2;
+        sim_start_min = 0;
         *hour = (int)((sim_snap.clock / 3600UL) % 24);
     } else {
         sim_start_apt = apt;
+        sim_start_min = tmin;
         sim_start_mode = mode;
         sim_start_rwy = rwy;
         sim_start_pt = pt;

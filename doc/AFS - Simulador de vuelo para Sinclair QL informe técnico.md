@@ -182,7 +182,7 @@ Las imágenes no son dibujos aparte: las ha pintado el propio motor de AFS en un
 
 **Vistas**: cabina (con miradas a izquierda, derecha y atrás, y zoom x0,5–x8), persecución (40 m detrás, 15° a un lado), torre (desde el aeropuerto más cercano, con zoom automático) y lateral. Las vistas exteriores pintan el modelo del avión del .ACF con su actitud real.
 
-**Luz**: de día cielo blanco y suelo verde; al atardecer (19–21 h y 6–7 h) cielo de trama roja y suelo verde oscuro; de noche solo se ven las luces (pistas, aproximación, ciudad, torre).
+**Luz**: de día cielo blanco y suelo verde; al atardecer y al amanecer (sol a menos de 10° sobre el horizonte) cielo de trama roja y suelo verde oscuro; de noche (sol oculto) solo se ven las luces (pistas, aproximación, ciudad, torre).
 
 **Cabina, de día, en viraje a la derecha.** El horizonte se inclina igual que en el horizonte artificial; panel completo con ILS sintonizado.
 

@@ -97,7 +97,7 @@ On start-up the departure menu appears. Everything is controlled from the keyboa
 | **2** | Single-engine 160 HP, fixed-pitch propeller. This is the default aircraft. |
 | **3** | Twin 2×300 HP, variable-pitch propeller and retractable gear. |
 | **4** | Twin business jet. |
-| **T** / **Shift+T** | Departure time: moves one hour forward or back. Default is 12:00. |
+| **T** | Departure time: type it with the digits (**14** = 14:00, **1430** or **930** = 14:30 and 9:30), **←** deletes, **ENTER** accepts and **ESC** cancels. Default is 12:00. |
 | **E** | Scenery: switches between "Iberian Peninsula" (default) and "QL Valley (demo)". |
 | **A** / **Shift+A** | Departure airport. |
 | **S** / **Shift+S** | Start type: "Continue flight" (only when returning from a flight, and it is the option left selected; if you change aircraft with 1-4, the flight carries on with the new aircraft, in the same position and attitude), on the runway, on the ramp (the first apron defined in the scenery; if it has none, next to the runway), airborne (random, at 33 % of the ceiling) or landing. |
@@ -111,15 +111,18 @@ The chosen aircraft is shown in green. After ENTER the program loads the scenery
 
 ## Time and light
 
-The departure time (and the one that then advances during the flight) changes the look of the sky and the ground:
+The departure time (and the one that then advances during the flight) changes the look of the sky and the ground. The light follows the **sun**, which rises and sets as in mid-August at the latitude of the aircraft (each row of scenery tiles has its own; the clock is local summer time):
 
-| Time | Light |
-|:-------------|:-------------------|
-| 07:00 – 18:59 | Day |
-| 06:00 – 06:59 and 19:00 – 20:59 | Dusk or dawn |
-| 21:00 – 05:59 | Night (runway and city lights come on, and the green taxiway centre-line lights) |
+| Sun | Light | In Madrid |
+|:-------------|:-------------------|:-----------|
+| more than 10° above the horizon | Day | 08:25 – 20:15 |
+| between 10° and the horizon | Dusk or dawn (red sky) | 07:25 – 08:25 and 20:15 – 21:10 |
+| hidden below the horizon | Night (runway and city lights come on, and the green taxiway centre-line lights) | 21:10 – 07:25 |
 
-**The stars.** At night, with fewer stars at dusk and dawn, the sky carries about a hundred bright stars in their place for a summer night in Madrid: they turn with the time, follow the heading and attitude of the aircraft, and are hidden by clouds and the horizon. The cockpit window only spans 12° upwards, so to see them look up with **7**. To find north, fly heading 360 and look up 35°: **Polaris** sits almost in the centre, about 40° above the horizon, with the Big Dipper and Cassiopeia turning around it. Heading east with **7**, at 22:00 you will see Vega, Deneb and Altair (the Summer Triangle); looking south, Scorpius with reddish Antares.
+The change from red to black happens just as the sun disappears behind the horizon; further north it sets a few minutes later, and further south, earlier.
+
+**The sun and the moon.** They are two small sprites (7×5 dots) that do not change size with the zoom, since they are infinitely far away. They are drawn after the sky and before the haze and the ground, so the horizon hides them as they set or rise. The sun is a red disc by day and white at dawn and dusk. The moon is at first quarter (mid-August): it rises about 15:00, is due south at 20:00 and sets after midnight; its lit half always faces the sun, even when you bank. By day it shows green against the white sky. To see them look up with **7**.
+**The stars.** At night, with fewer stars at dusk and dawn, the sky carries about a hundred bright stars in their place for a mid-August night in Madrid: they turn with the time, follow the heading and attitude of the aircraft, and are hidden by clouds and the horizon. The cockpit window only spans 12° upwards, so to see them look up with **7**. To find north, fly heading 360 and look up 35°: **Polaris** sits almost in the centre, about 40° above the horizon, with the Big Dipper and Cassiopeia turning around it. At 22:00, with **7**, you will see the Summer Triangle (Vega almost overhead, Deneb to the north-east and Altair to the south-east) and, looking south, Scorpius with reddish Antares low over the horizon; Arcturus is in the west.
 
 ## The sceneries
 

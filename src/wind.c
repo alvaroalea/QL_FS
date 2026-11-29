@@ -84,3 +84,58 @@ void wind_at(const World *w, u32 seed, u32 clock, s32 x, s32 y, s32 z, s32 *we, 
     if (nl == 1) { *we = e[0]; *wn = n[0]; }
     else { *we = lerp(e[0], e[1], wz); *wn = lerp(n[0], n[1], wz); }
 }
+
+/* ------------------------------------------------ nubes y visibilidad */
+#define WX_BLOCK_S 21600UL     /* mismo bloque de 6 h que el viento */
+
+u32 wx_hash(u32 seed, int ix, int iy)
+{
+    return hmix(hmix(seed ^ 0x51ED270BUL ^ ((u32)(ix + 4096) * 0x9E3779B1UL)) ^ ((u32)(iy + 4096) * 0x85EBCA6BUL));
+}
+
+/* valores del nodo y bloque: h1 = cobertura (bits 0..7) y visibilidad (8..15), h2 = base (0..15) y grosor (16..23) */
+static void wx_node(u32 seed, int ix, int iy, int blk, s32 v[4])
+{
+    u32 h1 = hmix(hmix(seed ^ 0x7C0DE5A5UL ^ ((u32)(ix + 1) * 0x9E3779B1UL)) ^ ((u32)(iy + 1) * 0x85EBCA6BUL) ^ ((u32)(blk + 1) * 0xC2B2AE35UL));
+    u32 h2 = hmix(h1 + 0x6A09E667UL);
+    v[0] = (s32)(h1 & 255UL);                       /* cobertura 0..255 */
+    v[1] = (s32)((h1 >> 8) & 255UL);                /* visibilidad 0..255 */
+    v[2] = (s32)(h2 & 0xFFFFUL);                    /* base 0..65535 */
+    v[3] = (s32)((h2 >> 16) & 255UL);               /* grosor 0..255 */
+}
+
+void wx_at(const World *w, u32 seed, u32 clock, s32 x, s32 y, Weather *wx)
+{
+    s32 px = x - w->org_x, py = y - w->org_y, ext_x = (s32)w->ntx << w->tile_log2, ext_y = (s32)w->nty << w->tile_log2;
+    s32 fx, fy, fr8, v[4], a[4], b[4], r[4], k, vmax, t, cov, base, thick, vi;
+    int ix, iy, b0, b1, q;
+
+    if (px < 0) px = 0; else if (px > ext_x) px = ext_x;
+    if (py < 0) py = 0; else if (py > ext_y) py = ext_y;
+    ix = (int)(px >> WIND_NODE_LOG2); iy = (int)(py >> WIND_NODE_LOG2);
+    fx = (px & ((1L << WIND_NODE_LOG2) - 1)) >> (WIND_NODE_LOG2 - 16);
+    fy = (py & ((1L << WIND_NODE_LOG2) - 1)) >> (WIND_NODE_LOG2 - 16);
+    clock %= 86400UL;
+    b0 = (int)(clock / WX_BLOCK_S); b1 = (b0 + 1) & 3;
+    fr8 = (s32)((clock % WX_BLOCK_S) * 256UL / WX_BLOCK_S);
+    for (k = 0; k < 4; k++) r[k] = 0;
+    /* bilineal en el espacio de los cuatro nodos, cada uno interpolado entre el bloque actual y el siguiente */
+    for (q = 0; q < 4; q++) {
+        s32 wgt = fxmul((q & 1) ? fx : 65536L - fx, (q & 2) ? fy : 65536L - fy);
+        wx_node(seed, ix + (q & 1), iy + (q >> 1), b0, a);
+        wx_node(seed, ix + (q & 1), iy + (q >> 1), b1, b);
+        for (k = 0; k < 4; k++) { v[k] = a[k] + (((b[k] - a[k]) * fr8) >> 8); r[k] += fxmul(v[k], wgt); }
+    }
+    cov = r[0];
+    vmax = w->vis_km ? (s32)w->vis_km * 1000L : 24000L;
+    if (vmax < 4000L) vmax = 4000L;
+    t = 65535L - (((65535L - (r[1] << 8)) * (65535L - (r[1] << 8))) >> 16);   /* sesgada hacia la visibilidad alta */
+    vi = 3000L + (((vmax - 3000L) >> 4) * (t >> 4) >> 8);                       /* 3 km .. la del escenario */
+    base = r[2] * 5000L >> 16;
+    thick = 50 + (r[3] * 200L >> 8);
+    wx->vis = vi > vmax ? vmax : vi;
+    if (cov < 111) { wx->cover = WX_SKC; wx->base = wx->top = 0; return; }
+    wx->cover = cov < 146 ? WX_SCT : WX_OVC;
+    if (base < 1) base = 1;
+    wx->base = (s16)base; wx->top = (s16)(base + thick);
+}

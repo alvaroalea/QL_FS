@@ -6,6 +6,7 @@
  */
 #include "view3d.h"
 #include "stars.h"
+#include "wind.h"
 #if defined(HOST_DEBUG) || defined(OBJ_DUMP)
 #include <stdio.h>
 #endif
@@ -127,6 +128,8 @@ static void sky_row(Surface *s, int y, s32 A, s32 B, s32 K, Fill fs, Fill fh, Fi
     if (xb <= x1) gfx_hspan(s, y, (int)MAX(xb, x0), (int)x1, hi);
 }
 
+static void view_sunmoon(Surface *s, const Camera *c, s32 A, s32 dB, s32 B0);
+
 void view_sky(Surface *s, const Camera *c)
 {
     s32 ux = c->m[2] >> 6, uy = c->m[5] >> 6, uz = c->m[8] >> 6;   /* Q8: sin desbordar con zoom x8 */
@@ -148,7 +151,7 @@ void view_sky(Surface *s, const Camera *c)
         else fg = fh = fill_tab[c->light == LIGHT_NIGHT ? F_DKGREY : F_LTGREY];
     }
     /* banda de bruma: depresion bajo el horizonte del suelo a la distancia de visibilidad */
-    h = MAX(cz - (c->ground >> 8), 2);
+    h = MAX(cz - (c->cloud_base && cz > c->cloud_top ? (s32)c->cloud_top : c->ground >> 8), 2);   /* sobre las nubes el horizonte es el de su cima */
     tq = h * 256 / MAX(c->vis, 1000);                  /* tan(depresion) Q8 */
     ff = (s32)c->fx * c->fy;
     K = MIN(tq, 0x7FFFFFFFL / MAX(ff, 1)) * ff;
@@ -157,20 +160,39 @@ void view_sky(Surface *s, const Camera *c)
     B = dB * (VIEW_CY - s->cy0) + uz * ff;
     for (y = s->cy0; y <= s->cy1; y++, B -= dB)
         sky_row(s, y, A, B, K, fs, fh, fg);
-    if (c->star_lim && c->light != LIGHT_DAY && !(c->cloud_base && cz < c->cloud_top)) view_stars(s, c);
+    if (c->cloud_base && cz < c->cloud_top) return;    /* bajo las nubes no se ve el cielo */
+    if (c->star_lim && c->light != LIGHT_DAY) view_stars(s, c);
+    view_sunmoon(s, c, A, dB, uz * ff);                /* despues del cielo y antes de la bruma y el suelo: los tapa el horizonte */
 }
 
-/* ------------------------------------------------ estrellas */
-/* Cielo de una noche de verano en Madrid (latitud 40,4). El tiempo sidereo (c->lst) pone el giro del cielo: cada ~24 s de juego se pasan
- * todas las estrellas y los centros de los grupos a coordenadas locales (este, norte, arriba) con xform3 y se apuntan los grupos que estan
- * sobre el horizonte. Cada cuadro solo hay que: un xform3 de los centros de esos grupos (su producto con el "adelante" de la camara dice cuales
- * caen en el campo), un xform3 con la matriz de la camara de las estrellas de esos grupos, y proyectar las que quedan sobre el horizonte
- * (3 grados) y son lo bastante brillantes: un punto de 1 a 4 pixeles. stars.h lo genera tools/mkstars.py. */
-#define LAT_SIN 10507          /* sin 40,4 grados, Q14 */
-#define LAT_COS 12575
+/* ------------------------------------------------ cielo: estrellas, sol y luna */
+/* Cielo de una noche de mediados de agosto (sol y luna incluidos) a la latitud de la fila de teselas del avion (c->lat; 40,4 grados = Madrid
+ * en el escenario iberico). El tiempo sidereo (c->lst) pone el giro del cielo: cada ~24 s de juego se pasan todas las estrellas y los centros de
+ * los grupos a coordenadas locales (este, norte, arriba) con xform3 y se apuntan los grupos que estan sobre el horizonte. Cada cuadro solo hay
+ * que: un xform3 de los centros de esos grupos (su producto con el "adelante" de la camara dice cuales caen en el campo), un xform3 con la
+ * matriz de la camara de las estrellas de esos grupos, y proyectar las que quedan sobre el horizonte (3 grados) y son lo bastante brillantes:
+ * un punto de 1 a 4 pixeles. stars.h lo genera tools/mkstars.py.
+ * El sol y la luna son dos "estrellas" mas (sky_update, cada ~6 s de juego): en el infinito no cambian de tamano con el zoom y son sprites
+ * de 7x5 pixeles. Se pintan tras el cielo y antes de la bruma y el suelo, de modo que el horizonte los va ocultando al ponerse. */
 #define STAR_FOV 10400         /* BAM16: 57 grados, semidiagonal del campo mayor (zoom 128) */
 #define STAR_HOR 820           /* sen(2,9 grados) Q14 */
 #define STAR_CH 24
+/* alturas del sol (seno Q14) que cambian la luz */
+#define SUN_DUSK  2845         /* sen(10 grados): por debajo, luz roja del crepusculo; en el amanecer es cuando sale el sol */
+#define SUN_SET   (-172)       /* sen(-0,6 grados): el sprite (2,5 filas = 0,6 grados con zoom 1) ya queda entero bajo el horizonte: noche */
+#define SUN_STAR1 1428         /* sen(5 grados): con el sol mas abajo empiezan a verse las estrellas mas brillantes */
+#define SUN_STAR2 (-1143)      /* sen(-4 grados) */
+#define SUN_STAR3 (-2280)      /* sen(-8 grados): cielo completo */
+/* vectores ecuatoriales Q14 del sol (15 de agosto: ascension recta 9,66 h, declinacion +14,0) y de la luna en cuarto creciente
+ * (90 grados al este del sol en la eclíptica: 15,35 h, -18,4) */
+static const s16 sun_v[3] = { -13016, 9130, 3958 };
+static const s16 moon_v[3] = { -9951, -11942, -5177 };
+
+static s16 sky_S[9];                       /* ecuatorial -> (este, norte, arriba) */
+static s16 sky_in[6];                      /* sol y luna ecuatoriales (copia para xform3) */
+static s16 sun_e[3], moon_e[3];            /* sol y luna en (este, norte, arriba) */
+static u16 sky_lst; static s16 sky_lat;
+static int sky_ready;
 
 static s16 star_e[NSTARS * 3];             /* estrellas en (este, norte, arriba) */
 static s16 grp_e[NSGROUPS * 3];            /* centros de los grupos que estan sobre el horizonte, en el mismo sistema */
@@ -178,24 +200,51 @@ static u8 grp_id[NSGROUPS];                /* ... y de que grupo es cada uno */
 static int grp_n;
 static int star_ready;
 static u16 star_S_lst;
+static s16 star_S_lat;
 
-static void star_setup(u16 lst)
+/* matriz del cielo y posicion del sol y la luna; se rehacen si el tiempo sidereo avanza ~0,03 grados (6 s) o cambia la fila de teselas */
+static void sky_update(u16 lst, s16 lat)
 {
-    s16 S[9], gin[NSGROUPS * 3], gen[NSGROUPS * 3];
-    s32 sl = isin(lst), cl = icos(lst), out[3 * STAR_CH];
+    s32 sl, cl, ls, lc, out[6];
+    int i;
+    if (sky_ready && lat == sky_lat && ((u16)(lst - sky_lst) < 4 || (u16)(sky_lst - lst) < 4)) return;
+    sky_ready = 1; sky_lst = lst; sky_lat = lat;
+    sl = isin(lst); cl = icos(lst); ls = isin((u16)lat); lc = icos((u16)lat);
+    sky_S[0] = (s16)(-sl); sky_S[1] = (s16)cl; sky_S[2] = 0;                                      /* este */
+    sky_S[3] = (s16)(-((ls * cl) >> 14)); sky_S[4] = (s16)(-((ls * sl) >> 14)); sky_S[5] = (s16)lc;  /* norte */
+    sky_S[6] = (s16)((lc * cl) >> 14); sky_S[7] = (s16)((lc * sl) >> 14); sky_S[8] = (s16)ls;      /* arriba */
+    for (i = 0; i < 3; i++) { sky_in[i] = sun_v[i]; sky_in[3 + i] = moon_v[i]; }
+    xform3(sky_S, sky_in, out, 2);
+    for (i = 0; i < 3; i++) { sun_e[i] = (s16)out[i]; moon_e[i] = (s16)out[3 + i]; }
+}
+
+/* luz del dia por la altura del sol: de dia (sol alto), crepusculo rojo mientras el sol se ve sobre el horizonte (no hay mas luz roja que
+ * la del sol visible) y noche en cuanto se oculta, con las estrellas mas brillantes primero. Sale igual al amanecer, al reves */
+void sky_light(Camera *c)
+{
+    s32 s;
+    sky_update(c->lst, c->lat);
+    s = sun_e[2];
+    if (s > SUN_DUSK) { c->light = LIGHT_DAY; c->star_lim = 0; }
+    else if (s > SUN_SET) { c->light = LIGHT_DUSK; c->star_lim = (s16)(s > SUN_STAR1 ? 0 : 18); }
+    else { c->light = LIGHT_NIGHT; c->star_lim = (s16)(s > SUN_STAR2 ? 27 : (s > SUN_STAR3 ? 40 : 99)); }
+}
+
+static void star_setup(u16 lst, s16 lat)
+{
+    s16 gin[NSGROUPS * 3], gen[NSGROUPS * 3];
+    s32 out[3 * STAR_CH];
     int g, i, k, n;
-    if (star_ready && ((u16)(lst - star_S_lst) < 16 || (u16)(star_S_lst - lst) < 16)) return;    /* ~0,1 grados: 24 s */
-    star_ready = 1; star_S_lst = lst;
-    S[0] = (s16)(-sl); S[1] = (s16)cl; S[2] = 0;                                                  /* este */
-    S[3] = (s16)(-((LAT_SIN * cl) >> 14)); S[4] = (s16)(-((LAT_SIN * sl) >> 14)); S[5] = LAT_COS;   /* norte */
-    S[6] = (s16)((LAT_COS * cl) >> 14); S[7] = (s16)((LAT_COS * sl) >> 14); S[8] = LAT_SIN;      /* arriba */
+    if (star_ready && lat == star_S_lat && ((u16)(lst - star_S_lst) < 16 || (u16)(star_S_lst - lst) < 16)) return;    /* ~0,1 grados: 24 s */
+    star_ready = 1; star_S_lst = lst; star_S_lat = lat;
+    sky_update(lst, lat);
     for (k = 0; k < NSTARS; k += STAR_CH) {
         n = MIN(STAR_CH, NSTARS - k);
-        xform3(S, star_v + k * 3, out, n);
+        xform3(sky_S, star_v + k * 3, out, n);
         for (i = 0; i < n * 3; i++) star_e[k * 3 + i] = (s16)out[i];
     }
     for (g = 0; g < NSGROUPS; g++) { gin[g * 3] = star_grp[g].c[0]; gin[g * 3 + 1] = star_grp[g].c[1]; gin[g * 3 + 2] = star_grp[g].c[2]; }
-    xform3(S, gin, out, NSGROUPS);
+    xform3(sky_S, gin, out, NSGROUPS);
     for (g = 0; g < NSGROUPS; g++) { gen[g * 3] = (s16)out[g * 3]; gen[g * 3 + 1] = (s16)out[g * 3 + 1]; gen[g * 3 + 2] = (s16)out[g * 3 + 2]; }
     grp_n = 0;
     for (g = 0; g < NSGROUPS; g++) {
@@ -215,7 +264,7 @@ void view_stars(Surface *s, const Camera *c)
     int g, i, k, n, st, nn, any = 0, sx, sy, col;
     const StarGroup *sg;
 
-    star_setup(c->lst);
+    star_setup(c->lst, c->lat);
     if (!grp_n) return;
     for (i = 0; i < 6; i++) F[i] = 0;
     F[6] = c->m[6]; F[7] = c->m[7]; F[8] = c->m[8];               /* la tercera fila de salida es el producto con "adelante" */
@@ -250,6 +299,94 @@ void view_stars(Surface *s, const Camera *c)
                 } else gfx_pixel(s, sx, sy, col);
             }
         }
+    }
+}
+
+/* sprites de 7x5 pixeles (el pixel del QL es 1:1,5: 7 de ancho x 5 de alto es un disco). El disco es 4 i^2 + 9 j^2 <= 44 (3, 5, 7, 5, 3 pixeles).
+ * La luna tiene 16 orientaciones (cada 22,5 grados) de la parte iluminada, que mira hacia el sol en la pantalla: a las 16 mascaras, una
+ * por orientacion, se les da forma al principio (moon_init) con la misma regla: es iluminado el pixel cuyo producto con la direccion
+ * del sol es > 0,5; los de |producto| <= 0,5 (el terminador) van a la mitad, como un tablero. Cada fila de 7 pixeles es un byte (bit 0 = izquierda). */
+static u8 moon_disc[5], moon_lit[16][5], moon_trm[16][5];
+static int moon_ok;
+
+static void moon_init(void)
+{
+    int k, i, j;
+    s32 ux, uy, d;
+    moon_ok = 1;
+    for (j = 0; j < 5; j++) {
+        moon_disc[j] = 0;
+        for (i = 0; i < 7; i++) if (4 * (i - 3) * (i - 3) + 9 * (j - 2) * (j - 2) <= 44) moon_disc[j] |= (u8)(1 << i);
+    }
+    for (k = 0; k < 16; k++) {
+        ux = isin((u16)(k * 4096)); uy = icos((u16)(k * 4096));          /* hacia el sol en la pantalla: x a la derecha, y hacia arriba (BAM desde arriba, horario) */
+        for (j = 0; j < 5; j++) {
+            moon_lit[k][j] = moon_trm[k][j] = 0;
+            for (i = 0; i < 7; i++) {
+                if (!(moon_disc[j] & (1 << i))) continue;
+                d = 2 * (i - 3) * ux - 3 * (j - 2) * uy;                  /* 2 x (x*ux + 1,5 * (-y) * uy) en Q14 */
+                if (d > 16384) moon_lit[k][j] |= (u8)(1 << i);
+                else if (d >= -16384) moon_trm[k][j] |= (u8)(1 << i);
+            }
+        }
+    }
+}
+
+/* pinta un sprite centrado en (sx, sy): solo los pixeles sobre el horizonte (f = A*(x - cx) + dB*(cy - y) + B0 > 0, como las filas de view_sky).
+ * lit/trm/dark son las mascaras de los pixeles iluminados, del terminador y del lado oscuro; col -1 = no se pinta */
+static void sky_sprite(Surface *s, int sx, int sy, s32 A, s32 dB, s32 B0, const u8 *lit, const u8 *trm, const u8 *dark, int clit, int cdark)
+{
+    int i, j, x, y, m, col;
+    s32 Bj;
+    for (j = 0; j < 5; j++) {
+        y = sy + j - 2;
+        if (y < s->cy0 || y > s->cy1) continue;
+        Bj = dB * (VIEW_CY - y) + B0;
+        for (i = 0; i < 7; i++) {
+            m = 1 << i;
+            x = sx + i - 3;
+            if (x < s->cx0 || x > s->cx1) continue;
+            if (A * (x - VIEW_CX) + Bj <= 0) continue;                  /* bajo el horizonte */
+            if (lit[j] & m) col = clit;
+            else if (trm && (trm[j] & m)) col = ((x + y) & 1) ? clit : cdark;
+            else if (dark && (dark[j] & m)) col = cdark;
+            else continue;
+            if (col >= 0) gfx_pixel(s, x, y, col);
+        }
+    }
+}
+
+static int sky_proj(const Camera *c, const s16 *e, s32 *cam, s32 *p)
+{
+    if (e[2] < -400) return 0;                                           /* bajo el horizonte mas de lo que mide el sprite */
+    xform3(c->m, e, cam, 1);
+    if (cam[2] < 1500) return 0;                                         /* detras de la camara o casi en el plano */
+    proj_pt(cam, c->fx, c->fy, p);
+    return p[0] > -2000 && p[0] < 2000 && p[1] > -2000 && p[1] < 2000;
+}
+
+static void view_sunmoon(Surface *s, const Camera *c, s32 A, s32 dB, s32 B0)
+{
+    s32 mc[3], sc[3], pm[2], ps[2], t[3], q[3], pq[2], d;
+    int k = 0, night = (c->light == LIGHT_NIGHT);
+    if (!moon_ok) moon_init();
+    sky_update(c->lst, c->lat);
+    if (sky_proj(c, moon_e, mc, pm)) {
+        xform3(c->m, sun_e, sc, 1);                                      /* hacia donde mira la parte iluminada: el sol visto desde la luna */
+        d = (sc[0] * mc[0] + sc[1] * mc[1] + sc[2] * mc[2]) >> 14;       /* parte de sc a lo largo de la luna */
+        t[0] = sc[0] - ((mc[0] * d) >> 14); t[1] = sc[1] - ((mc[1] * d) >> 14); t[2] = sc[2] - ((mc[2] * d) >> 14);
+        q[0] = mc[0] + (t[0] >> 2); q[1] = mc[1] + (t[1] >> 2); q[2] = mc[2] + (t[2] >> 2);
+        if (q[2] > 256) {
+            proj_pt(q, c->fx, c->fy, pq);
+            /* BAM desde "arriba" en sentido horario del vector (derecha, arriba) en unidades fisicas (el pixel es 1:1,5) */
+            k = ((iatan2((pm[1] - pq[1]) * 3, (pq[0] - pm[0]) * 2) + 2048U) >> 12) & 15;
+        }
+        sky_sprite(s, (int)pm[0], (int)pm[1], A, dB, B0, moon_lit[k], moon_trm[k], night ? moon_disc : NULL,
+                   night ? C_WHITE : C_GREEN, night ? C_BLACK : -1);
+    }
+    if (sky_proj(c, sun_e, sc, ps)) {
+        static const u8 sun_disc[5] = { 0x1C, 0x3E, 0x7F, 0x3E, 0x1C };
+        sky_sprite(s, (int)ps[0], (int)ps[1], A, dB, B0, sun_disc, NULL, NULL, c->light == LIGHT_DAY ? C_RED : C_WHITE, -1);
     }
 }
 
@@ -353,18 +490,13 @@ void draw_lrow(Surface *s, const s32 *p0, const s32 *p1, int cnt, int shift, s32
 }
 #endif
 
-/* recorta un poligono 3D contra el plano z = near_z y lo proyecta (camino general, para caras que cruzan el plano) */
-static int clip_project(const Camera *c, const u8 *idx, int n, s32 *out)
+/* recorta un poligono (n vertices en coordenadas de camara, 3 s32 cada uno, n <= MAXCLIP - 4) contra el plano z = near_z y lo proyecta */
+static int clip_poly3(const Camera *c, const s32 *in, int n, s32 *out)
 {
-    s32 in[MAXCLIP * 3], cl[MAXCLIP * 3];
+    s32 cl[MAXCLIP * 3];
     int i, m = 0, j, ia, ib;
-    s32 *a, *b, t;
-    if (n > MAXCLIP - 4) n = MAXCLIP - 4;
-    for (i = 0; i < n; i++) {
-        in[i * 3] = vw[idx[i] * 3];
-        in[i * 3 + 1] = vw[idx[i] * 3 + 1];
-        in[i * 3 + 2] = vw[idx[i] * 3 + 2];
-    }
+    const s32 *a, *b;
+    s32 t;
     for (i = 0; i < n; i++) {
         j = i + 1; if (j == n) j = 0;
         a = in + i * 3; b = in + j * 3;
@@ -380,6 +512,20 @@ static int clip_project(const Camera *c, const u8 *idx, int n, s32 *out)
     }
     for (i = 0; i < m; i++) project(c, cl[i * 3], cl[i * 3 + 1], cl[i * 3 + 2], &out[i * 2], &out[i * 2 + 1]);
     return m;
+}
+
+/* lo mismo con la cara dada por indices a los vertices transformados vw */
+static int clip_project(const Camera *c, const u8 *idx, int n, s32 *out)
+{
+    s32 in[MAXCLIP * 3];
+    int i;
+    if (n > MAXCLIP - 4) n = MAXCLIP - 4;
+    for (i = 0; i < n; i++) {
+        in[i * 3] = vw[idx[i] * 3];
+        in[i * 3 + 1] = vw[idx[i] * 3 + 1];
+        in[i * 3 + 2] = vw[idx[i] * 3 + 2];
+    }
+    return clip_poly3(c, in, n, out);
 }
 
 void gfx_poly32(Surface *s, int n, const s32 *xy, Fill f);
@@ -601,6 +747,42 @@ static s32 sbuf[SORTF][16];                  /* proyeccion de cada cara visible 
 
 /* caras de un solido concavo (montanas, manzanas): se descartan primero las traseras (la mitad, sin clave ni ordenacion) y
  * solo las visibles se ordenan por profundidad (pintor, de lejos a cerca) */
+/* Sobre una capa de nubes OVC (cut_on) la parte de una montana bajo la cima de la capa no se ve: cada cara se descarta si esta toda bajo el plano
+ * z = cloud_top, se deja si esta toda encima, y si lo cruza se recorta en coordenadas de camara (la altura es lineal, la interseccion se
+ * interpola con los vertices ya transformados). cut_zp8: altura del plano sobre el origen del objeto en 1/8 m. */
+static int cut_on;
+static s32 cut_zp8;
+
+/* -1: no cruza el plano (toda encima); 0: toda debajo; si cruza, recorta, proyecta en out y devuelve el numero de vertices (>= 3) o 0 */
+static int cut_face(const Camera *c, const Obj *o, const u8 *f, s32 *out)
+{
+    s32 h[8], in[MAXCLIP * 3];
+    int n = f[0], i, j, up = 0, m = 0;
+    s32 *a, *b;
+    if (n > 8) return -1;
+    for (i = 0; i < n; i++) {
+        h[i] = ((s32)o->v[f[2 + i] * 3 + 2] << o->vshift) - cut_zp8;
+        if (h[i] > 0) up++;
+    }
+    if (up == n) return -1;
+    if (up == 0) return 0;
+    for (i = 0; i < n; i++) {
+        j = i + 1; if (j == n) j = 0;
+        a = vw + f[2 + i] * 3; b = vw + f[2 + j] * 3;
+        if (h[i] > 0) { in[m * 3] = a[0]; in[m * 3 + 1] = a[1]; in[m * 3 + 2] = a[2]; m++; }
+        if ((h[i] > 0) != (h[j] > 0)) {
+            s32 t = h[i] - h[j];
+            in[m * 3] = lerp_div(a[0], b[0], h[i], t);
+            in[m * 3 + 1] = lerp_div(a[1], b[1], h[i], t);
+            in[m * 3 + 2] = lerp_div(a[2], b[2], h[i], t);
+            m++;
+        }
+    }
+    m = clip_poly3(c, in, m, out);
+    if (m < 3 || area2(out, m) >= 0) return 0;               /* trasera o degenerada */
+    return m;
+}
+
 static void draw_sorted(Surface *s, const Camera *c, const Obj *o)
 {
     const u8 *f = o->f, *fp[SORTF];
@@ -608,6 +790,15 @@ static void draw_sorted(Surface *s, const Camera *c, const Obj *o)
     int i, j, nf = MIN(obj_nf, SORTF), nv = 0, n, rc, ord[SORTF], fm[SORTF], to;
     for (i = 0; i < nf; i++) {
         n = f[0];
+        if (cut_on) {
+            rc = cut_face(c, o, f, sbuf[nv]);
+            if (rc == 0) { f += 2 + n; continue; }
+            if (rc > 0) {                         /* recortada: ya proyectada */
+                fp[nv] = f; fm[nv] = rc; key[nv] = face_key(f); ord[nv] = nv; nv++;
+                f += 2 + n;
+                continue;
+            }
+        }
         rc = n <= 8 ? poly_fast(f + 2, n, pfront, pxy, sbuf[nv], 1) : -1;
         if (rc != 0) {                            /* 1 = visible, -1 = hay que recortarla */
             fp[nv] = f; fm[nv] = rc > 0 ? n : -1;
@@ -677,7 +868,7 @@ static int gather_tile(const Tile *t, const Camera *c, int ni, s32 cx, s32 cy, s
 {
     const Obj *o = t->obj;
     int k, night = c->light == LIGHT_NIGHT, above = c->cloud_base && (c->z >> 8) > c->cloud_top;
-    s32 d, dx, dy, cz = c->z >> 8, dm = dmax;
+    s32 ctop = c->cloud_top, d, dx, dy, cz = c->z >> 8, dm = dmax;
     s16 m6 = c->m[6], m7 = c->m[7], m8 = c->m[8];
     Item *it = &items[ni];
     for (k = t->nobj; k > 0; k--, o++) {
@@ -690,7 +881,7 @@ static int gather_tile(const Tile *t, const Camera *c, int ni, s32 cx, s32 cy, s
             if (o->type != OBJ_LIGHTS && !(o->flags & OF_NIGHT)) continue;
         } else if (o->type == OBJ_LIGHTS && !(o->flags & OF_DAYLIGHT) && c->light == LIGHT_DAY)
             continue;
-        if (above && o->type != OBJ_SOLID) continue;
+        if (above && (o->type != OBJ_SOLID || o->ztop < ctop)) continue;      /* sobre las nubes solo se ve lo que asoma por encima */
         /* detras de la camara (con el radio de margen): ni se transforma ni entra en la lista que se ordena */
         if (BEHIND_CULL && (MULS16((o->ox - cx) >> 3, m6) + MULS16((o->oy - cy) >> 3, m7) +
              MULS16((o->oz - cz) >> 3, m8)) >> 14 < -(((s32)o->vrad >> 3) + 16)) continue;
@@ -766,6 +957,8 @@ int view_world_step(Surface *s, const Camera *c, s32 budget)
     while (next_item < n_items) {
         const Obj *o = items[next_item++].o;
         spent += (s32)o->nv + o->nf;
+        cut_on = o->type == OBJ_SOLID && c->cloud_base && (c->z >> 8) > c->cloud_top && o->oz < c->cloud_top && o->ztop >= c->cloud_top;
+        if (cut_on) cut_zp8 = ((s32)c->cloud_top - o->oz) * 8;
         if (xform_obj(c, o, dmax)) { vstats.objs++;
 #ifdef OBJ_DUMP
             printf("OBJ type %d nv %d nf %d radius %d dist %ld lod %d flags %x\n", o->type, o->nv, o->nf, o->radius, (long)(MAX(ABS(o->ox - cx), ABS(o->oy - cy))), o->lod, o->flags);
@@ -782,6 +975,75 @@ void view_world(Surface *s, const Camera *c, World *w)
     view_world_step(s, c, 0x7FFFFFFFL);
 }
 
+
+/* ------------------------------------------------ nubes dispersas */
+/* Parches planos (hexagonos irregulares) a una altura de la capa. El suelo se divide en celdas de 4096 m; el hash de cada celda decide si
+ * tiene parche (~45%), su centro, su radio (700..1800 m), su altura dentro del grosor de la capa y la forma. Solo se miran las celdas
+ * a menos de 3 celdas (12 km) o de la visibilidad, delante de la camara. Se ordenan de lejos a cerca. Coordenadas de camara en unidades
+ * de 4 m (caben en 16 bits hasta 131 km). */
+#define CL_SHIFT 12
+#define CL_RANGE 3
+#define CL_MAX   24
+static const s8 cl_hex[6][2] = { {64, 0}, {32, 55}, {-32, 55}, {-64, 0}, {-32, -55}, {32, -55} };
+
+typedef struct { s32 dx, dy, dz, r, d; u32 shape; } CPatch;
+
+void view_clouds(Surface *s, const Camera *c, int after)
+{
+    s32 cx = c->x >> 8, cy = c->y >> 8, cz = c->z >> 8, saved = near_z, dmax = MIN(c->vis, 12000L);
+    static CPatch pt[CL_MAX];
+    int ord[CL_MAX], n = 0, i, j, k, gx, gy, below;
+    u8 idx[6] = { 0, 1, 2, 3, 4, 5 };
+    Fill fl;
+    if (!c->sct_base || (cz < c->sct_base) == (after != 0) || view_wire) return;
+    below = cz < c->sct_base;
+    if (c->light == LIGHT_NIGHT) fl = fill_tab[below ? F_DKGREY : F_LTGREY];
+    else if (c->light == LIGHT_DUSK) fl = fill_tab[below ? F_SKYDUSK : F_LTGREY];
+    else fl = fill_tab[below ? F_LTGREY : F_WHITE];
+    gx = (int)(cx >> CL_SHIFT); gy = (int)(cy >> CL_SHIFT);
+    for (j = gy - CL_RANGE; j <= gy + CL_RANGE && n < CL_MAX; j++)
+        for (i = gx - CL_RANGE; i <= gx + CL_RANGE && n < CL_MAX; i++) {
+            u32 h = wx_hash(c->cseed, i, j), h2;
+            s32 px, py, r, dx, dy, dz, d, fwd;
+            if ((h & 255UL) >= 115) continue;                              /* ~45% de las celdas */
+            h2 = wx_hash(c->cseed ^ 0x2545F491UL, i, j);
+            px = ((s32)i << CL_SHIFT) + 512 + (s32)(h2 & 2047UL);          /* centro dentro de la celda, con margen */
+            py = ((s32)j << CL_SHIFT) + 512 + (s32)((h2 >> 11) & 2047UL);
+            r = 700 + (s32)(h2 >> 22) * 1100L / 1024;
+            dz = c->sct_base + (s32)(((h >> 26) & 15UL) * (c->sct_top - c->sct_base) / 15) - cz;
+            dx = px - cx; dy = py - cy;
+            d = MAX(ABS(dx), ABS(dy));
+            if (d - r > dmax) continue;
+            /* detras de la camara (con el radio de margen): no */
+            fwd = (MULS16(dx >> 3, c->m[6]) + MULS16(dy >> 3, c->m[7]) + MULS16(dz >> 3, c->m[8])) >> 14;
+            if (fwd < -(r >> 3)) continue;
+            pt[n].dx = dx; pt[n].dy = dy; pt[n].dz = dz; pt[n].r = r; pt[n].d = d; pt[n].shape = h >> 8;
+            ord[n] = n; n++;
+        }
+    for (i = 1; i < n; i++) {                                              /* de lejos a cerca */
+        int to = ord[i];
+        j = i - 1;
+        while (j >= 0 && pt[ord[j]].d < pt[to].d) { ord[j + 1] = ord[j]; j--; }
+        ord[j + 1] = to;
+    }
+    near_z = 1;
+    for (i = 0; i < n; i++) {
+        const CPatch *q = &pt[ord[i]];
+        s32 p[MAXCLIP * 2];
+        int m;
+        for (k = 0; k < 6; k++) {
+            s32 rr = q->r * (200 + (s32)((q->shape >> (k * 3)) & 7UL) * 8) >> 8;      /* forma irregular: del 78% al 100% del radio */
+            s16 rel[3];
+            rel[0] = (s16)((q->dx + (cl_hex[k][0] * rr >> 6)) >> 2);
+            rel[1] = (s16)((q->dy + (cl_hex[k][1] * rr >> 6)) >> 2);
+            rel[2] = (s16)(q->dz >> 2);
+            xform3(c->m, rel, vw + k * 3, 1);
+        }
+        m = clip_project(c, idx, 6, p);
+        if (m >= 3) { vstats.faces++; gfx_poly32(s, m, p, fl); }
+    }
+    near_z = saved;
+}
 
 /* ------------------------------------------------ avion en vista exterior */
 void view_model(Surface *s, const Camera *c, const Model *mdl,

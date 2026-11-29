@@ -180,13 +180,15 @@ static int tile_parse(Tile *t, u8 *blob, u32 size)
         for (k = 1; k < o->nv; k++) if (o->v[k * 3 + 2] != o->v[2]) { o->flat = 0; break; }
         {   /* radio de vision: el de arriba solo cuenta la planta, y un edificio alto se descartaba entero al salir su base del campo */
             u32 mx = 0, q;
-            s32 r;
+            s32 r, zm = 0;
             for (k = 0; k < o->nv; k++) {
+                if (o->v[k * 3 + 2] > zm) zm = o->v[k * 3 + 2];
                 q = (u32)MULS16(o->v[k * 3], o->v[k * 3]) + (u32)MULS16(o->v[k * 3 + 1], o->v[k * 3 + 1]) + (u32)MULS16(o->v[k * 3 + 2], o->v[k * 3 + 2]);
                 if (q > mx) mx = q;
             }
             r = (((s32)isqrt32(mx) << o->vshift) >> 3) + 1;
             o->vrad = (u16)MIN(65535L, MAX(r, (s32)o->radius));
+            o->ztop = (s16)MIN(32767L, o->oz + (((zm << o->vshift) + 7) >> 3));
         }
         p += o->nv * 6;
         o->f = p;

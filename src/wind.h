@@ -12,6 +12,21 @@
  * Es una funcion pura: la misma entrada da siempre el mismo viento. */
 void wind_at(const World *w, u32 seed, u32 clock, s32 x, s32 y, s32 z, s32 *we, s32 *wn);
 
+/* Nubes: una sola capa. Cobertura (SKC sin nubes, SCT dispersas = parches sueltos, OVC cubierto = capa continua), altura de la base
+ * (m sobre el nivel del mar, 0..5000), grosor (50..250 m) y visibilidad (3 km hasta la del escenario), todo salido del mismo hash que el
+ * viento y variando suavemente con la posicion y la hora. Funcion pura: la misma semilla da siempre el mismo tiempo. */
+#define WX_SKC 0
+#define WX_SCT 1
+#define WX_OVC 2
+typedef struct {
+    u8  cover;           /* WX_* */
+    s16 base, top;       /* m; 0 si no hay nubes */
+    s32 vis;             /* m */
+} Weather;
+void wx_at(const World *w, u32 seed, u32 clock, s32 x, s32 y, Weather *wx);
+/* hash de una celda para repartir los parches de nubes dispersas */
+u32 wx_hash(u32 seed, int ix, int iy);
+
 /* semilla de partida a partir de un contador cualquiera */
 u32 wind_seed(u32 n);
 #endif

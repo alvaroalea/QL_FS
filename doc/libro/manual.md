@@ -95,7 +95,7 @@ Al arrancar aparece el menú de salida. Todo se maneja con el teclado y se actua
 | **2** | Monomotor de 160 HP, hélice de paso fijo. Es el avión por defecto. |
 | **3** | Bimotor de 2×300 HP, hélice de paso variable y tren retráctil. |
 | **4** | Reactor ejecutivo bimotor. |
-| **T** / **Mayús+T** | Hora de salida: sube o baja una hora. Por defecto, las 12:00. |
+| **T** | Hora de salida: se escribe con las cifras (**14** = 14:00, **1430** o **930** = 14:30 y 9:30), **←** borra, **ENTER** acepta y **ESC** cancela. Por defecto, las 12:00. |
 | **E** | Escenario: alterna entre «Península Ibérica» (por defecto) y «Valle del QL (demo)». |
 | **A** / **Mayús+A** | Aeropuerto de salida. |
 | **S** / **Mayús+S** | Tipo de salida: «Continuar vuelo» (solo al volver de un vuelo, y es la opción que queda elegida; si cambias de avión con 1-4, el vuelo continúa con el avión nuevo, en la misma posición y actitud), en pista, en plataforma (la primera plataforma definida en el escenario; si no la tiene, junto a la pista), en vuelo (al azar, al 33 % del techo) o aterrizando. |
@@ -109,15 +109,19 @@ El avión elegido aparece en verde. Tras pulsar ENTER el programa carga el escen
 
 ## La hora y la luz
 
-La hora de salida (y la que luego avanza durante el vuelo) cambia el aspecto del cielo y del suelo:
+La hora de salida (y la que luego avanza durante el vuelo) cambia el aspecto del cielo y del suelo. La luz sigue al **sol**, que sale y se pone a mediados de agosto según la latitud (cada fila de teselas del escenario tiene la suya; el reloj es la hora local de verano):
 
-| Hora | Luz |
-|:-------------|:-------------------|
-| 07:00 – 18:59 | Día |
-| 06:00 – 06:59 y 19:00 – 20:59 | Atardecer o amanecer |
-| 21:00 – 05:59 | Noche (se encienden las luces de pistas y ciudades, y las luces verdes de eje de las calles de rodaje) |
+| Sol | Luz | En Madrid |
+|:-------------|:-------------------|:-----------|
+| a más de 10° sobre el horizonte | Día | 08:25 – 20:15 |
+| entre 10° y el horizonte | Atardecer o amanecer (cielo rojo) | 07:25 – 08:25 y 20:15 – 21:10 |
+| oculto bajo el horizonte | Noche (se encienden las luces de pistas y ciudades, y las luces verdes de eje de las calles de rodaje) | 21:10 – 07:25 |
 
-**Las estrellas.** De noche, y con menos estrellas al anochecer y al amanecer, el cielo lleva unas cien estrellas brillantes en su sitio de una noche de verano en Madrid: giran con la hora, cambian con el rumbo y la actitud del avión y las tapan las nubes y el horizonte. La ventana de la cabina solo abarca 12° hacia arriba, así que para verlas hay que mirar hacia arriba con **7**. Para encontrar el norte mira al rumbo 360 con el morro a 35°: la **Polar** queda casi en el centro, a unos 40° sobre el horizonte, y el Carro de la Osa Mayor y Casiopea giran a su alrededor. Con rumbo este y **7**, a las 22:00 verás Vega, Deneb y Altair (el Triángulo de Verano); mirando al sur, Escorpio con Antares, que es rojiza.
+El paso de rojo a negro coincide con el momento en que el sol desaparece por el horizonte; más al norte se pone unos minutos más tarde y más al sur, antes.
+
+**El sol y la luna.** Son dos sprites pequeños (7×5 puntos) que no cambian de tamaño con el zoom, porque están a distancia infinita. Se pintan tras el cielo y antes de la bruma y el suelo, así que el horizonte los va ocultando al ponerse o salir. El sol es un disco rojo de día y blanco al amanecer y atardecer. La luna está en cuarto creciente (mediados de agosto): sale hacia las 15:00, está en el sur a las 20:00 y se pone pasada la medianoche; su mitad iluminada mira siempre hacia el sol, también si inclinas el avión. De día se ve verde sobre el cielo blanco. Para verlos hay que mirar hacia arriba con **7**.
+
+**Las estrellas.** De noche, y con menos estrellas al anochecer y al amanecer, el cielo lleva unas cien estrellas brillantes en su sitio de una noche de mediados de agosto en Madrid: giran con la hora, cambian con el rumbo y la actitud del avión y las tapan las nubes y el horizonte. La ventana de la cabina solo abarca 12° hacia arriba, así que para verlas hay que mirar hacia arriba con **7**. Para encontrar el norte mira al rumbo 360 con el morro a 35°: la **Polar** queda casi en el centro, a unos 40° sobre el horizonte, y el Carro de la Osa Mayor y Casiopea giran a su alrededor. A las 22:00, con **7**, verás el Triángulo de Verano (Vega casi encima, Deneb al noreste y Altair al sureste) y, mirando al sur, a Escorpio con Antares, que es rojiza, baja sobre el horizonte; Arturo queda al oeste.
 
 ## Los escenarios
 

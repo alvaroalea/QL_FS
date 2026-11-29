@@ -8,7 +8,7 @@ void atc_init(Atc *a)
 {
     a->apt = NULL; a->mode = 0; a->phase = PH_PARKED; a->rwy = 0;
     a->text[0] = 0; a->pos = a->len = a->hold = 0; a->letter = 'A'; a->new_msg = 0;
-    a->rwy_apt = NULL; a->w_deg = a->w_kt = a->w_rwy = 0; a->w_slot = -1;
+    a->rwy_apt = NULL; a->w_deg = a->w_kt = a->w_rwy = 0; a->w_sky = a->w_ceil = a->w_vis = 0; a->w_slot = -1;
 }
 
 void atc_say(Atc *a, const char *s)
@@ -89,27 +89,55 @@ static void add_wind_rwy(char *m, const Airport *ap, int r, s32 e, s32 n)
     else { u_catn(m, wd, 3, '0', ATC_TEXT); u_cat(m, " AT ", ATC_TEXT); u_catn(m, wk, 1, ' ', ATC_TEXT); }
 }
 
+/* cielo del aeropuerto tal como lo informa el ATIS: cobertura, techo sobre el aeropuerto en centenas de pies (a multiplos de 500 pies para que
+ * la letra no cambie por cada variacion) y visibilidad en km (a multiplos de 2) */
+static void apt_sky(const World *w, const Airport *ap, int *sky, int *ceil100, int *vis)
+{
+    Weather wx;
+    s32 ft;
+    wx_at(w, w->wind_seed, w->wind_clock, ap->x, ap->y, &wx);
+    *sky = wx.cover;
+    ft = ((s32)wx.base - ap->elev) * 328L / 100;           /* pies sobre el aeropuerto */
+    ft = (ft + 250) / 500 * 500;
+    if (ft < 100) ft = 100;
+    *ceil100 = wx.cover == WX_SKC ? 0 : (int)(ft / 100);
+    *vis = (int)(((wx.vis + 1000L) / 2000L) * 2);
+    if (*vis < 2) *vis = 2;
+}
+
+static void add_sky(char *m, int sky, int ceil100, int vis)
+{
+    u_cat(m, "VISIBILITY ", ATC_TEXT); u_catn(m, vis, 1, ' ', ATC_TEXT); u_cat(m, " KM. ", ATC_TEXT);
+    if (sky == WX_SKC) { u_cat(m, "SKY CLEAR. ", ATC_TEXT); return; }
+    u_cat(m, sky == WX_SCT ? "SCATTERED CLOUDS AT " : "OVERCAST AT ", ATC_TEXT);
+    u_catn(m, ceil100 * 100, 1, ' ', ATC_TEXT); u_cat(m, " FT. ", ATC_TEXT);
+}
+
 static void build_atis(Atc *a, const World *w, int new_letter)
 {
     char m[ATC_TEXT];
     const Airport *ap = a->apt;
     char l[2];
     s32 e, n;
-    int r, wd, wk;
+    int r, wd, wk, sky, ceil100, vis;
     apt_wind(w, ap, &e, &n);
     r = choose_runway(a, ap, e, n);
     wind_from(e, n, &wd, &wk);
+    apt_sky(w, ap, &sky, &ceil100, &vis);
     if (new_letter) a->letter = a->letter >= 'Z' ? 'A' : (char)(a->letter + 1);
     l[0] = a->letter; l[1] = 0;
     m[0] = 0;
     u_cat(m, ap->name, ATC_TEXT); u_cat(m, " INFORMATION ", ATC_TEXT); u_cat(m, l, ATC_TEXT);
     u_cat(m, ". ", ATC_TEXT);
     add_wind_rwy(m, ap, r, e, n);
-    u_cat(m, ". ALTIMETER 2992. ", ATC_TEXT);
+    u_cat(m, ". ", ATC_TEXT);
+    add_sky(m, sky, ceil100, vis);
+    u_cat(m, "ALTIMETER 2992. ", ATC_TEXT);
     u_cat(m, ap->atis_text ? ap->atis_text : "", ATC_TEXT);
     u_cat(m, " ADVISE YOU HAVE ", ATC_TEXT); u_cat(m, l, ATC_TEXT); u_cat(m, ".   ", ATC_TEXT);
     atc_say(a, m);
     a->rwy = r; a->rwy_apt = ap;
+    a->w_sky = sky; a->w_ceil = ceil100; a->w_vis = vis;
     a->w_deg = wd; a->w_kt = wk; a->w_rwy = r; a->w_slot = (int)(w->wind_clock / 600UL);
 }
 
@@ -133,11 +161,12 @@ void atc_update(Atc *a, World *w, const Flight *f, const Radios *rd, int contact
         if (mode == 1) build_atis(a, w, 0);
     } else if (mode == 1 && (int)(w->wind_clock / 600UL) != a->w_slot) {
         /* cada 10 minutos el ATIS revisa el viento; si cambia el viento o la pista, informa con una letra nueva */
-        s32 e, n; int wd, wk, r;
+        s32 e, n; int wd, wk, r, sky, ceil100, vis;
         apt_wind(w, ap, &e, &n);
+        apt_sky(w, ap, &sky, &ceil100, &vis);
         wind_from(e, n, &wd, &wk);
         r = choose_runway(a, ap, e, n);
-        if (wd != a->w_deg || wk != a->w_kt || r != a->w_rwy) build_atis(a, w, 1);
+        if (wd != a->w_deg || wk != a->w_kt || r != a->w_rwy || sky != a->w_sky || ceil100 != a->w_ceil || vis != a->w_vis) build_atis(a, w, 1);
         else a->w_slot = (int)(w->wind_clock / 600UL);
     }
     if (!ap) return;

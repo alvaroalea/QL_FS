@@ -76,5 +76,38 @@ int main(int argc, char **argv)
         printf("semillas distintas dan viento distinto: %d de 20\n", diff);
         if (diff < 18 || s1 == s2) bad = 1;
     }
+    /* nubes: reparto de coberturas, limites y continuidad en el tiempo (por hora) y en el espacio (5 km) */
+    {
+        int cnt[3] = { 0, 0, 0 }, sd, i, tot = 0;
+        s32 bmin = 99999, bmax = 0, tmin = 99999, tmax = 0, vmin = 999999L, vmax = 0, vmaxw = w.vis_km ? w.vis_km * 1000L : 24000L;
+        s32 maxdb = 0, maxdbs = 0;
+        Weather a, b;
+        for (sd = 0; sd < 40; sd++) {
+            u32 sdd = wind_seed((u32)sd * 31u + 5u);
+            for (i = 0; i < 200; i++) {
+                s32 x = w.org_x + (s32)(i * 9973L) % 1300000L, y = w.org_y + (s32)(i * 7919L) % 1000000L;
+                u32 t = (u32)(i * 4321u) % 86400u;
+                wx_at(&w, sdd, t, x, y, &a);
+                cnt[a.cover]++; tot++;
+                if (a.vis < vmin) vmin = a.vis;
+                if (a.vis > vmax) vmax = a.vis;
+                if (a.cover) {
+                    if (a.base < bmin) bmin = a.base;
+                    if (a.base > bmax) bmax = a.base;
+                    if (a.top - a.base < tmin) tmin = a.top - a.base;
+                    if (a.top - a.base > tmax) tmax = a.top - a.base;
+                }
+                wx_at(&w, sdd, t + 3600, x, y, &b);
+                if (a.cover && b.cover && ABS(a.base - b.base) > maxdb) maxdb = ABS(a.base - b.base);
+                wx_at(&w, sdd, t, x + 5000, y, &b);
+                if (a.cover && b.cover && ABS(a.base - b.base) > maxdbs) maxdbs = ABS(a.base - b.base);
+            }
+        }
+        printf("nubes: SKC %d%%, SCT %d%%, OVC %d%%; base %ld..%ld m, grosor %ld..%ld m, visibilidad %ld..%ld m (maximo del escenario %ld)\n",
+               cnt[0] * 100 / tot, cnt[1] * 100 / tot, cnt[2] * 100 / tot, (long)bmin, (long)bmax, (long)tmin, (long)tmax, (long)vmin, (long)vmax, (long)vmaxw);
+        printf("  variacion maxima de la base: %ld m por hora, %ld m cada 5 km\n", (long)maxdb, (long)maxdbs);
+        if (bmin < 0 || bmax > 5000 || tmin < 50 || tmax > 250 || vmin < 3000 || vmax > vmaxw) { printf("FALLO: limites de las nubes\n"); bad = 1; }
+        if (cnt[0] < tot / 5 || cnt[1] < tot / 10 || cnt[2] < tot / 10) { printf("FALLO: reparto de coberturas\n"); bad = 1; }
+    }
     return bad;
 }

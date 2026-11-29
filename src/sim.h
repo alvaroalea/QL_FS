@@ -8,6 +8,7 @@
 #include "nav.h"
 #include "atc.h"
 #include "view3d.h"
+#include "wind.h"
 #include "panel.h"
 
 #define START_RWY  0     /* salida desde la cabecera de pista */
@@ -37,6 +38,7 @@ typedef struct {
     Radios r;
     Atc atc;
     Camera cam;
+    Weather sky;                         /* nubes y visibilidad en la posicion del avion (se revisan con el viento) */
     u8 *scr;
     Surface view;
     int view_mode, look, lookp, zoom;
@@ -57,6 +59,7 @@ typedef struct {
 } Sim;
 
 extern Sim sim;
+extern int sim_start_min;   /* minutos de la hora de salida */
 extern int sim_start_apt, sim_start_mode, sim_start_rwy, sim_start_pt, sim_restore;   /* eleccion del menu, la lee sim_init (por defecto 0: primer aeropuerto, en pista); sim_start_pt: punto de la senda (START_LAND);
                                     sim_restore: 1 = sim_init restaura el vuelo guardado (START_CONT) */
 
