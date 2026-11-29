@@ -10,3 +10,5 @@ src/*.o
 tmp/
 tools/__pycache__/*
 .venv/
+post.en.md
+post.es.md
