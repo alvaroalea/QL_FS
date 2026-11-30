@@ -18,12 +18,12 @@ int main(void)
     if (sim_init("build/iberia.scn", acf, 12)) { printf("no carga\n"); return 1; }
     host_ticks = 1000;
     sim.f.thr[0] = FX_ONE;
-    host_key(KEY_E, 1); host_key(KEY_F4, 1);      /* arrancador y gases a fondo (por teclado: pasa por K y controls_step) */
+    host_key(KEY_F5, 1); host_key(KEY_F1, 1);      /* arrancador y gases a fondo (por teclado: pasa por K y controls_step) */
     n0 = sim.nsteps;
     for (t = 0; t < 50 * 60; t++) {              /* 60 s */
         host_tick();
         sim_frame(); calls++;
-        if (t == 50 * 6) host_key(KEY_E, 0);
+        if (t == 50 * 6) host_key(KEY_F5, 0);
         if (!rot && sim.f.ias > 55 * 33000) { rot = t; host_key(KEY_DOWN, 1); }   /* tirar de la palanca al pasar de 55 kt, 1,5 s */
         if (rot && t == rot + 75) host_key(KEY_DOWN, 0);
     }

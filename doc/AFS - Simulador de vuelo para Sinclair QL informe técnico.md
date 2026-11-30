@@ -219,10 +219,11 @@ El teclado se lee con KEYROW, así que se pueden pulsar varias teclas a la vez. 
 | Z / X | Timón (si la coordinación automática está apagada; Y la conmuta) |
 | ESPACIO | Centrar mandos |
 | \[ / \] | Compensador |
-| F1 / F2 / F3 / F4 | Gas: cortar / menos / más / a fondo |
+| F1 / F2 / F3 / F4 | Gas: a fondo / más / menos / cortar |
 | M / Mayús+M | Mezcla: empobrecer / enriquecer (a cero para el motor) |
 | P / Mayús+P | Paso de pala: fino (más RPM y empuje a baja velocidad) / grueso (menos RPM, mejor rendimiento en crucero) |
-| E | Arranque |
+| F5 / Mayús+F5 | Arrancar / parar el motor |
+| R / Mayús+R | Hora: +5 / −5 minutos |
 | F / Mayús+F | Flaps: bajar / subir un punto |
 | G | Tren |
 | . (punto) | Frenos |
@@ -316,7 +317,7 @@ Final a Tenerife Sur visto desde el lateral, con el Teide a la derecha y la brum
 
 **Comprobado en PC**: en los 13 aeropuertos la pista queda en tierra (rodando 4 s sin SPLASH) y, a 6 km en final, el localizador, la senda y el DME funcionan. Se despega de Madrid con la sierra de Guadarrama al fondo.
 
-**Cambios en el motor para este escenario**: visibilidad que fija el escenario (40 km), caché de 49 teselas, banda de bruma en el horizonte (el suelo más allá de la visibilidad se pinta como neblina, lo que evita ver "tierra" falsa al fondo sobre el mar), menú con selector de escenario (tecla E) y tecla R en vuelo para saltar al siguiente aeropuerto (Mayús+R, al anterior). El planeador empieza en el aire, a 600 m y 4 km del umbral.
+**Cambios en el motor para este escenario**: visibilidad que fija el escenario (40 km), caché de 49 teselas, banda de bruma en el horizonte (el suelo más allá de la visibilidad se pinta como neblina, lo que evita ver "tierra" falsa al fondo sobre el mar), menú con selector de escenario (tecla E) y tecla R en el menú para cambiar el clima. El planeador empieza en el aire, a 600 m y 4 km del umbral.
 
 **Aviso**: coordenadas, rumbos de pista, frecuencias e identificadores son aproximados, de memoria. Sirven para jugar, no para navegar de verdad. Están todos en `tools/iberia.py` para corregirlos.
 

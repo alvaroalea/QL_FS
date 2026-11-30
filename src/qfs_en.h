@@ -26,7 +26,7 @@
 #define S_SAVE          "G  SAVE GAME"
 #define S_LOAD          "L  LOAD GAME"
 #define S_GO            "ENTER = FLY       ESC = QUIT"
-#define S_NEXT_APT      "IN FLIGHT: R = NEXT AIRPORT"
+#define S_WEATHER       "R  CHANGE WEATHER"
 #define S_NO_FLIGHT     "NO FLIGHT TO SAVE"
 #define S_SAVED         "GAME SAVED"
 #define S_SAVE_FAIL     "COULD NOT SAVE THE GAME"

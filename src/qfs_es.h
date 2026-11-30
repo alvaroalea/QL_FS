@@ -26,7 +26,7 @@
 #define S_SAVE          "G  GUARDAR PARTIDA"
 #define S_LOAD          "L  CARGAR PARTIDA"
 #define S_GO            "ENTER = VOLAR     ESC = SALIR"
-#define S_NEXT_APT      "EN VUELO: R = SIGUIENTE AEROPUERTO"
+#define S_WEATHER       "R  CAMBIAR CLIMA"
 #define S_NO_FLIGHT     "NO HAY VUELO QUE GUARDAR"
 #define S_SAVED         "PARTIDA GUARDADA"
 #define S_SAVE_FAIL     "NO SE PUDO GUARDAR LA PARTIDA"

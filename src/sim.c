@@ -65,6 +65,7 @@ static void read_keys(int full)
 
 int sim_start_min;                       /* minutos de la hora de salida (los pone sim_menu; sim_init los suma a la hora) */
 int sim_start_apt, sim_start_mode, sim_start_rwy, sim_start_pt;   /* los fija sim_menu: aeropuerto, tipo de salida (START_*), pista/cabecera y punto de la senda */
+u32 sim_start_seed;                      /* semilla del clima que elige el menu (tecla R) */
 int sim_restore;                         /* 1: sim_init restaura el vuelo guardado (snap) tras colocar el avion */
 
 static u32 air_rnd(void)                 /* 16 bits pseudoaleatorios; semilla: reloj de 50 Hz */
@@ -337,8 +338,8 @@ int sim_init(const char *scn, const char *acf, int hour)
     sim.start_mode = sim_start_mode;
     sim.start_rwy = sim_start_rwy;
     sim.start_pt = sim_start_pt;
-    /* semilla del viento: la de la partida guardada, o una nueva a partir del contador de 50 Hz (el tiempo que tarda el piloto en el menu) */
-    sim.w.wind_seed = sim_restore ? sim_snap.wind_seed : wind_seed(plat_ticks() + (u32)hour);
+    /* semilla del viento: la de la partida guardada, la que dejo el menu (R) o, sin ella, una a partir del contador de 50 Hz */
+    sim.w.wind_seed = sim_restore ? sim_snap.wind_seed : (sim_start_seed ? sim_start_seed : wind_seed(plat_ticks() + (u32)hour));
     sim_reset();
     if (sim_restore) { snap_restore(sim_restore == 2); sim_restore = 0; sim_wind_refresh(1); }
     panel_init(sim.scr, &sim.ac, acf, backbuf);   /* backbuf sirve de borrador para precalcular la rosa */
@@ -372,18 +373,18 @@ static void controls_step(void)
     if (down(KEY_LBR)) f->trim = MAX(f->trim - r / 4, -FX_ONE);
     if (down(KEY_RBR)) f->trim = MIN(f->trim + r / 4, FX_ONE);
     for (i = 0; i < 2; i++) {
-        if (down(KEY_F1)) f->thr[i] = 0;
-        if (down(KEY_F2)) f->thr[i] = MAX(f->thr[i] - r / 2, 0);
-        if (down(KEY_F3)) f->thr[i] = MIN(f->thr[i] + r / 2, FX_ONE);
-        if (down(KEY_F4)) f->thr[i] = FX_ONE;
+        if (down(KEY_F1)) f->thr[i] = FX_ONE;
+        if (down(KEY_F2)) f->thr[i] = MIN(f->thr[i] + r / 2, FX_ONE);
+        if (down(KEY_F3)) f->thr[i] = MAX(f->thr[i] - r / 2, 0);
+        if (down(KEY_F4)) f->thr[i] = 0;
         if (down(KEY_M)) f->mix[i] = sh ? MIN(f->mix[i] + r / 4, FX_ONE) : MAX(f->mix[i] - r / 4, 0);
         if (down(KEY_P)) f->prop[i] = sh ? MIN(f->prop[i] + r / 4, FX_ONE) : MAX(f->prop[i] - r / 4, 0);
     }
     f->brakes = f->parking || (down(KEY_DOT) && !sh);   /* punto: frenos mientras se mantiene; con el de estacionamiento, siempre */
-    if (sh && down(KEY_E)) {                      /* Mayus+E: parar el motor */
+    if (sh && down(KEY_F5)) {                     /* Mayus+F5: parar el motor */
         f->e[0].running = 0; f->e[1].running = 0;
         f->starter = 0;
-    } else f->starter = down(KEY_E);              /* E: arrancador */
+    } else f->starter = down(KEY_F5);             /* F5: arrancador */
 }
 
 static void controls_frame(void)
@@ -423,12 +424,7 @@ static void controls_frame(void)
     if (hit(KEY_BSL)) { sim.show_fps = !sim.show_fps; sim.fps_t0 = plat_ticks(); sim.fps_n = sim.fps_v = sim.fps_p = 0; sim.fps10 = sim.lps10 = sim.pps10 = -1; }   /* \ : indicador de FPS */
     if (hit(KEY_ESC)) sim.quit = 1;
     if (f->crash && hit(KEY_ENTER)) sim_reset();
-    if (hit(KEY_R)) {                       /* siguiente aeropuerto de salida */
-        sim.start_apt = (sim.start_apt + (sh ? sim.w.napt - 1 : 1)) % sim.w.napt;
-        sim.start_mode = START_RWY;         /* R: salida desde pista */
-        sim.start_rwy = 0;
-        sim_reset();
-    }
+    if (hit(KEY_R)) sim.clock = (sim.clock + (sh ? 86400UL - 300UL : 300UL)) % 86400UL;   /* R: +5 minutos; Mayus+R: -5 */
 }
 
 /* --------------------------------------------------------------- camara */
@@ -982,7 +978,29 @@ static char sv_list[SV_MAX][10];                  /* partidas del disco (pantall
 #define L_APT 8
 #define L_MODE 16
 #define L_RWY 32
-#define L_ALL 63
+#define L_WX 64
+#define L_ALL 127
+
+/* viento y nubes de la salida (en el aeropuerto elegido y a la hora de salida): "270/12KT SCT 1500M" */
+static void menu_wx(char *b, int n, u32 seed, u32 clock, int apt)
+{
+    s32 e, nn;
+    Weather wx;
+    int deg, kt;
+    u16 to;
+    const Airport *ap = &mw.apt[apt];
+    u_cpy(b, S_WEATHER, n);
+    if (mw.napt <= 0) return;
+    wind_at(&mw, seed, clock, ap->x, ap->y, ap->elev, &e, &nn);
+    wx_at(&mw, seed, clock, ap->x, ap->y, &wx);
+    to = iatan2(nn, e);
+    deg = (int)(((s32)(u16)(to + 32768U) * 360L) >> 16);
+    if (deg == 0) deg = 360;
+    kt = (int)(MS2KT(isqrt32((u32)(MULS16(e >> 8, e >> 8) + MULS16(nn >> 8, nn >> 8))) << 8) >> 16);
+    u_cat(b, "  ", n); u_catn(b, deg, 3, '0', n); u_cat(b, "/", n); u_catn(b, kt, 2, '0', n); u_cat(b, "KT  ", n);
+    if (wx.cover == WX_SKC) u_cat(b, "SKC", n);
+    else { u_cat(b, wx.cover == WX_SCT ? "SCT " : "OVC ", n); u_catn(b, wx.base, 1, ' ', n); u_cat(b, "M", n); }
+}
 
 int sim_menu(char *acf, char *scn, int *hour)
 {
@@ -1014,6 +1032,7 @@ int sim_menu(char *acf, char *scn, int *hour)
     if (sim.frames) tmin = (int)((sim.clock / 60UL) % 60);
     menu_open(scns[esc]);
     if (apt >= mw.napt) apt = 0;
+    sim_start_seed = wind_seed(plat_ticks() + (u32)*hour);                   /* clima de esta salida; R pide otro */
     while (!done) {
         read_keys(1);
         if (dlg) {                                                  /* pantallas de guardar (ld = 0) y cargar (ld = 1): lista arriba, nombre abajo */
@@ -1087,6 +1106,11 @@ int sim_menu(char *acf, char *scn, int *hour)
         if (hit(KEY_3)) sel = 2;
         if (hit(KEY_4)) sel = 3;
         if (hit(KEY_T)) { tedit = 1; tlen = 0; tbuf[0] = 0; ln |= L_HOUR; }   /* se escribe la hora: HH:MM (las cifras se van metiendo por la derecha) */
+        if (hit(KEY_R)) {                                           /* otro clima (en CONTINUAR, el del vuelo guardado) */
+            u32 *sd = (mode == START_CONT && sim_snap_ok) ? &sim_snap.wind_seed : &sim_start_seed;
+            *sd = wind_seed(plat_ticks() * 7UL + *sd + 1UL);
+            ln |= L_WX;
+        }
         if (hit(KEY_E)) { esc ^= 1; apt = rwy = pt = 0; menu_open(scns[esc]); }
         if (hit(KEY_A) && mode != START_AIR && mode != START_CONT && mw.napt > 0) {
             apt = (apt + (down(KEY_SHIFT) ? mw.napt - 1 : 1)) % mw.napt; rwy = pt = 0;
@@ -1122,28 +1146,29 @@ int sim_menu(char *acf, char *scn, int *hour)
         if (apt != o_apt) ln |= L_APT | L_RWY;
         if (mode != o_mode) ln |= L_APT | L_MODE | L_RWY;
         if (rwy != o_rwy || pt != o_pt) ln |= L_RWY;
+        if (*hour != o_hour || tmin != o_tmin || apt != o_apt || mode != o_mode || esc != o_esc) ln |= L_WX;
         if (dirty) ln = L_ALL;                      /* pantalla nueva: todo */
         if (!ln) { plat_frame(); continue; }        /* solo se repinta la linea que cambia (sin parpadeo en el QL) */
         if (dirty) {
             gfx_clear(&s, fill_tab[F_BLACK]);
-            gfx_text(&s, 150, 20, S_MENU_TITLE, C_WHITE);
-            gfx_text(&s, 150, 30, S_MENU_RULE, C_RED);
-            gfx_text(&s, 150, 186, S_SAVE, sim_snap_ok ? C_WHITE : C_RED);
-            gfx_text(&s, 150, 198, S_LOAD, C_WHITE);
-            gfx_text(&s, 150, 216, S_GO, C_GREEN);
-            gfx_text(&s, 150, 228, S_NEXT_APT, C_RED);
-            if (msg[0]) gfx_text(&s, 150, 242, msg, C_GREEN);
-            if (plat_low_warn()) gfx_text(&s, 150, 249, S_SLOW_RAM, C_RED);
+            gfx_text(&s, 150, 8, S_MENU_TITLE, C_WHITE);
+            gfx_text(&s, 150, 18, S_MENU_RULE, C_RED);
+            gfx_text(&s, 150, 174, S_SAVE, sim_snap_ok ? C_WHITE : C_RED);
+            gfx_text(&s, 150, 186, S_LOAD, C_WHITE);
+            gfx_text(&s, 150, 204, S_GO, C_GREEN);
+            if (msg[0]) gfx_text(&s, 150, 230, msg, C_GREEN);
+            if (plat_low_warn()) gfx_text(&s, 150, 237, S_SLOW_RAM, C_RED);
         }
         dirty = 0;
         if (ln & L_AC)                              /* los avion cambian de color de uno en uno: solo el que deja de estar elegido y el nuevo */
             for (i = 0; i < 4; i++)
                 if (ln == L_ALL || i == sel || i == o_sel) {
-                    gfx_rect(&s, 150, 60 + i * 12, 511, 66 + i * 12, fill_tab[F_BLACK]);
-                    gfx_text(&s, 150, 60 + i * 12, desc[i], i == sel ? C_GREEN : C_WHITE);
+                    int ax = 100 + (i & 1) * 212, ay = 48 + (i >> 1) * 12;      /* dos por linea */
+                    gfx_rect(&s, ax, ay, ax + 211, ay + 6, fill_tab[F_BLACK]);
+                    gfx_text(&s, ax, ay, desc[i], i == sel ? C_GREEN : C_WHITE);
                 }
         if (ln & L_HOUR) {
-            gfx_rect(&s, 150, 120, 511, 126, fill_tab[F_BLACK]);
+            gfx_rect(&s, 150, 90, 511, 96, fill_tab[F_BLACK]);
             u_cpy(b, S_HOUR, 40);
             if (tedit) {                                  /* lo escrito hasta ahora, completado con subrayados: HH:MM */
                 char tt[6];
@@ -1151,30 +1176,37 @@ int sim_menu(char *acf, char *scn, int *hour)
                 for (i = 0; i < tlen; i++) tt[i < 2 ? i : i + 1] = tbuf[i];
                 u_cat(b, tt, 40);
             } else { u_catn(b, *hour, 2, '0', 40); u_cat(b, ":", 40); u_catn(b, tmin, 2, '0', 40); }
-            gfx_text(&s, 150, 120, b, C_WHITE);
+            gfx_text(&s, 150, 90, b, C_WHITE);
+        }
+        if (ln & L_WX) {
+            u32 sd = (mode == START_CONT && sim_snap_ok) ? sim_snap.wind_seed : sim_start_seed;
+            u32 ck = (mode == START_CONT && sim_snap_ok) ? sim_snap.clock : (u32)*hour * 3600UL + (u32)tmin * 60UL;
+            gfx_rect(&s, 150, 102, 511, 108, fill_tab[F_BLACK]);
+            menu_wx(b, 64, sd, ck, apt);
+            gfx_text(&s, 150, 102, b, C_WHITE);
         }
         if (ln & L_SCN) {
-            gfx_rect(&s, 150, 132, 511, 138, fill_tab[F_BLACK]);
-            gfx_text(&s, 150, 132, scnd[esc], C_WHITE);
+            gfx_rect(&s, 150, 114, 511, 120, fill_tab[F_BLACK]);
+            gfx_text(&s, 150, 114, scnd[esc], C_WHITE);
         }
         if (ln & L_APT) {
-            gfx_rect(&s, 150, 144, 511, 150, fill_tab[F_BLACK]);
+            gfx_rect(&s, 150, 126, 511, 132, fill_tab[F_BLACK]);
             if (mode != START_AIR && mode != START_CONT) {
                 u_cpy(b, S_AIRPORT, 64);
                 if (mw.napt > 0) { u_cat(b, mw.apt[apt].ident, 64); u_cat(b, " ", 64); u_cat(b, mw.apt[apt].name, 64); }
                 else u_cat(b, "---", 64);
-                gfx_text(&s, 150, 144, b, C_WHITE);
+                gfx_text(&s, 150, 126, b, C_WHITE);
             }
         }
         if (ln & L_MODE) {
-            gfx_rect(&s, 150, 156, 511, 162, fill_tab[F_BLACK]);
-            gfx_text(&s, 150, 156, mode == START_CONT ? S_START_CONT :
+            gfx_rect(&s, 150, 138, 511, 144, fill_tab[F_BLACK]);
+            gfx_text(&s, 150, 138, mode == START_CONT ? S_START_CONT :
                                    mode == START_AIR ? S_START_AIR :
                                    mode == START_LAND ? S_START_LAND :
                                    (mode == START_RAMP ? S_START_RAMP : S_START_RWY), C_WHITE);
         }
         if (ln & L_RWY) {
-            gfx_rect(&s, 150, 168, 511, 174, fill_tab[F_BLACK]);
+            gfx_rect(&s, 150, 150, 511, 156, fill_tab[F_BLACK]);
             if ((mode == START_RWY || mode == START_LAND) && n > 0) {
                 const Runway *r = &mw.apt[apt].rwy[rwy];
                 int deg = (int)((((s32)r->hdg * 360L + 32768L) >> 16) % 360), num = (deg + 5) / 10 % 36;
@@ -1183,7 +1215,7 @@ int sim_menu(char *acf, char *scn, int *hour)
                 u_catn(b, num ? num : 36, 2, '0', 64);
                 u_cat(b, S_HDG_WORD, 64); u_catn(b, deg, 3, '0', 64);
                 if (mode == START_RWY) { u_cat(b, "  ", 64); u_catn(b, r->len, 4, ' ', 64); u_cat(b, S_METRES, 64); }
-                gfx_text(&s, 150, 168, b, C_WHITE);
+                gfx_text(&s, 150, 150, b, C_WHITE);
             }
         }
         ln = 0;
